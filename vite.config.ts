@@ -109,6 +109,9 @@ function ocrFiles(): Plugin {
           ? "text/javascript"
           : "application/octet-stream";
         response.setHeader("Content-Type", type);
+        // Isolated like the rest, or the isolated page can't start the worker.
+        for (const [header, value] of Object.entries(ISOLATION))
+          response.setHeader(header, value);
         response.end(read(name));
       });
     },

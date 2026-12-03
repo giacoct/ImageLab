@@ -79,7 +79,9 @@ async function handle(message: RequestMessage): Promise<void> {
     );
   } catch (error) {
     console.error(error);
-    const text = error instanceof Error ? error.message : String(error);
+    // Some libraries reject with no error at all.
+    const text =
+      error instanceof Error ? error.message : error ? String(error) : "";
     self.postMessage({
       id: message.id,
       ok: false,

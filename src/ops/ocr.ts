@@ -33,6 +33,11 @@ function tesseract(
         logger: ({ status, progress }) => {
           if (status === "recognizing text") reportProgress?.(progress);
         },
+      }).catch((error: unknown) => {
+        // Its worker failing to load (offline, say) rejects with nothing.
+        throw error instanceof Error
+          ? error
+          : new Error("Failed to load the text reader.");
       }),
     );
     current = { langs, worker };

@@ -28,12 +28,13 @@ import { createOp } from "./op";
 
 const params = {
   content: p.choice({
-    label: "Content",
+    label: "Type",
     default: "text",
     options: [
       { value: "text", label: "Text or link" },
       { value: "wifi", label: "Wi-Fi" },
     ],
+    section: "Content",
   }),
   text: p.text({
     label: "Text or link",
@@ -41,11 +42,13 @@ const params = {
     multiline: true,
     placeholder: "https://",
     when: (values) => values.content === "text",
+    section: "Content",
   }),
   ssid: p.text({
     label: "Network name",
     default: "",
     when: (values) => values.content === "wifi",
+    section: "Content",
   }),
   security: p.choice({
     label: "Security",
@@ -57,45 +60,46 @@ const params = {
     ],
     hint: "WPA also covers WPA2 and WPA3.",
     when: (values) => values.content === "wifi",
+    section: "Content",
   }),
   password: p.text({
     label: "Password",
     default: "",
     when: (values) => values.content === "wifi" && values.security !== "nopass",
+    section: "Content",
   }),
   hidden: p.boolean({
     label: "Hidden network",
     default: false,
     when: (values) => values.content === "wifi",
+    section: "Content",
   }),
-  format: p.choice({
-    label: "Format",
-    default: "png",
-    options: [
-      { value: "png", label: "PNG" },
-      { value: "svg", label: "SVG" },
-    ],
-    hint: "SVG stays sharp at any size, for print; a PNG can go on to other tools.",
-  }),
-  size: p.number({
-    label: "Size",
-    default: 1024,
-    min: 128,
-    max: 4096,
-    unit: "px",
-    slider: false,
-  }),
-  dark: p.color({ label: "Dark color", default: "#000000" }),
+  dark: p.color({ label: "Dark color", default: "#000000", section: "Colors" }),
   light: p.color({
     label: "Light color",
     default: "#ffffff",
     when: (values) => !values.transparent,
+    section: "Colors",
   }),
   transparent: p.boolean({
     label: "Transparent background",
     default: false,
+    section: "Colors",
   }),
-  quiet: p.boolean({ label: "Margin around the code", default: true }),
+  logo: p.image({
+    label: "Logo",
+    hint: "In the middle of the code, which then gets the highest error correction to still scan.",
+    section: "Logo",
+  }),
+  logoSize: p.number({
+    label: "Logo size",
+    default: 20,
+    min: 10,
+    max: MAX_LOGO * 100,
+    unit: "%",
+    when: (values) => values.logo !== null,
+    section: "Logo",
+  }),
   correction: p.choice({
     label: "Error correction",
     default: "M",
@@ -107,18 +111,31 @@ const params = {
     ],
     hint: "Higher still scans when the code is damaged or dirty, but is denser.",
     when: (values) => !values.logo,
+    section: "Design",
   }),
-  logo: p.image({
-    label: "Logo",
-    hint: "In the middle of the code, which then gets the highest error correction to still scan.",
+  quiet: p.boolean({
+    label: "Margin around the code",
+    default: true,
+    section: "Design",
   }),
-  logoSize: p.number({
-    label: "Logo size",
-    default: 20,
-    min: 10,
-    max: MAX_LOGO * 100,
-    unit: "%",
-    when: (values) => values.logo !== null,
+  format: p.choice({
+    label: "Format",
+    default: "png",
+    options: [
+      { value: "png", label: "PNG" },
+      { value: "svg", label: "SVG" },
+    ],
+    hint: "SVG stays sharp at any size, for print; a PNG can go on to other tools.",
+    section: "Format & size",
+  }),
+  size: p.number({
+    label: "Size",
+    default: 1024,
+    min: 128,
+    max: 4096,
+    unit: "px",
+    slider: false,
+    section: "Format & size",
   }),
 };
 

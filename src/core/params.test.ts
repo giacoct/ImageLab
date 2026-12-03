@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { defaults, p } from "./params";
+import { defaults, p, sectioned } from "./params";
 
 describe("params", () => {
   it("builds independent defaults", () => {
@@ -27,5 +27,28 @@ describe("params", () => {
         options: ["a", "b", "c", "d", "e"].map(option),
       }).display,
     ).toBe("select");
+  });
+
+  it("gathers neighbouring fields into their sections", () => {
+    const field = (section?: string) =>
+      p.boolean({ label: "x", default: false, section });
+    const fields = Object.entries({
+      a: field(),
+      b: field("Colors"),
+      c: field("Colors"),
+      d: field("Logo"),
+      e: field(),
+    });
+    expect(
+      sectioned(fields).map(({ section, fields }) => [
+        section,
+        fields.map(([key]) => key).join(""),
+      ]),
+    ).toEqual([
+      [undefined, "a"],
+      ["Colors", "bc"],
+      ["Logo", "d"],
+      [undefined, "e"],
+    ]);
   });
 });

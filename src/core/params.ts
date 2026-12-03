@@ -21,6 +21,11 @@ interface BaseParam<T> {
   hint?: string;
   /** Show the field only when this returns true (the value is kept either way). */
   when?: (values: AnyValues) => boolean;
+  /**
+   * The heading of the collapsible section the field goes in, for a tool
+   * with many settings; neighbouring fields with the same one share it.
+   */
+  section?: string;
 }
 
 export interface NumberParam extends BaseParam<number> {
@@ -101,7 +106,10 @@ export type Values<S extends Schema> = {
   -readonly [K in keyof S]: ValueOf<S[K]>;
 };
 
-type Common<T> = Pick<BaseParam<T>, "label" | "default" | "hint" | "when">;
+type Common<T> = Pick<
+  BaseParam<T>,
+  "label" | "default" | "hint" | "when" | "section"
+>;
 
 export const p = {
   number(
@@ -160,4 +168,24 @@ export function defaults<S extends Schema>(schema: S): Values<S> {
       structuredClone(param.default),
     ]),
   ) as Values<S>;
+}
+
+/** A run of neighbouring fields in the same section (or in none). */
+export interface Group<F> {
+  section?: string;
+  fields: F[];
+}
+
+/** The fields, in order, gathered into their sections. */
+export function sectioned<F extends readonly [string, Param]>(
+  fields: readonly F[],
+): Group<F>[] {
+  const groups: Group<F>[] = [];
+  for (const field of fields) {
+    const section = field[1].section;
+    const last = groups.at(-1);
+    if (last && last.section === section) last.fields.push(field);
+    else groups.push({ section, fields: [field] });
+  }
+  return groups;
 }

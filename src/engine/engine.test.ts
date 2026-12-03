@@ -23,6 +23,7 @@ import {
   eyes,
   layers,
 } from "../core/qr-draw";
+import { QR_ICONS } from "../core/qr-icons";
 import { getOp } from "../ops";
 import type { Action, RunContext } from "../ops/op";
 import { cropForImage } from "../ops/transform";
@@ -631,7 +632,8 @@ describe("QR code", () => {
     const made = (await create(
       action("qr", {
         text: link,
-        logo: await logo(),
+        logo: "image",
+        logoImage: await logo(),
         logoSize: 25,
         transparent: true,
         dark: "#1c3d8f",
@@ -645,7 +647,12 @@ describe("QR code", () => {
 
   it("writes an SVG, logo included, that scans", async () => {
     const output = (await create(
-      action("qr", { text: link, format: "svg", logo: await logo() }),
+      action("qr", {
+        text: link,
+        format: "svg",
+        logo: "image",
+        logoImage: await logo(),
+      }),
       context,
     )) as Output;
     expect(output.name).toBe("qr-code.svg");
@@ -720,6 +727,41 @@ describe("QR code", () => {
     }
   });
 
+  it("scans with every icon as its logo, as PNG and SVG", async () => {
+    for (const icon of Object.keys(QR_ICONS)) {
+      const made = (await create(
+        action("qr", { text: link, size: 600, logo: icon, logoSize: 25 }),
+        context,
+      )) as Version;
+      const image = (await decode(made.pixels)).image;
+      expect(await zxingRead(image), icon).toBe(link);
+      // The disc in the code's color in the middle, the icon on it in the background's.
+      const middle = [...Array(40).keys()].map((i) =>
+        pixel(image, 280 + i, 300),
+      );
+      expect(middle.some(([r]) => r === 0)).toBe(true);
+      expect(middle.some(([r]) => r === 255)).toBe(true);
+    }
+    const output = (await create(
+      action("qr", {
+        text: link,
+        format: "svg",
+        logo: "wifi",
+        fill: "radial",
+        transparent: true,
+      }),
+      context,
+    )) as Output;
+    const svg = await output.blob.text();
+    expect(svg).toContain('stroke="#ffffff"');
+    expect(svg).not.toContain("<image");
+    const image = new Image();
+    image.src = URL.createObjectURL(output.blob);
+    await image.decode();
+    URL.revokeObjectURL(image.src);
+    expect(await zxingRead(image)).toBe(link);
+  });
+
   it("scans in gradients, and with eyes in their own colors", async () => {
     const colors = [
       { fill: "linear", dark: "#1c3d8f", darkEnd: "#a61e4d" },
@@ -767,7 +809,8 @@ describe("QR code", () => {
     );
     await expect(
       make({
-        logo: { id: "bad", name: "bad.png", blob: new Blob(["nope"]) },
+        logo: "image",
+        logoImage: { id: "bad", name: "bad.png", blob: new Blob(["nope"]) },
       }),
     ).rejects.toThrow(/Can't read the logo/);
     await expect(

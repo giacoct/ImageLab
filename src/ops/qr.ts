@@ -1,12 +1,18 @@
 /**
  * QR code: made from a text, a link or a Wi-Fi network, with no image in,
  * as a PNG (which can go on to other tools) or an SVG. Its modules and
- * eyes can take other shapes, and a logo can go in the middle. The code
- * itself is worked out in `core/qr.ts`, which also keeps it scannable, and
- * drawn as in `core/qr-draw.ts`, the same for both formats.
+ * eyes can take other shapes and colors, and a logo (an image, or an icon
+ * from `core/qr-icons.ts`) can go in the middle. The code itself is
+ * worked out in `core/qr.ts`, which also keeps it scannable, and drawn as
+ * in `core/qr-draw.ts`, the same for both formats.
  */
 
-import { p, type ImageValue, type Values } from "../core/params";
+import {
+  p,
+  type AnyValues,
+  type ImageValue,
+  type Values,
+} from "../core/params";
 import {
   checkColors,
   MAX_LOGO,
@@ -26,6 +32,7 @@ import {
   type Layer,
   type Paint,
 } from "../core/qr-draw";
+import { isQrIcon } from "../core/qr-icons";
 import {
   context2d,
   createCanvas,
@@ -34,6 +41,13 @@ import {
 } from "../engine/canvas";
 import { decode } from "../engine/decode";
 import { createOp } from "./op";
+
+/** Whether the settings put a logo in: an icon, or an image that's been picked. */
+function hasLogo(values: AnyValues): boolean {
+  return values.logo === "image"
+    ? values.logoImage !== null
+    : values.logo !== "none";
+}
 
 const params = {
   content: p.choice({
@@ -139,9 +153,33 @@ const params = {
     when: (values) => values.eyeColors === true,
     section: "Colors",
   }),
-  logo: p.image({
-    label: "Logo",
+  logo: p.choice({
+    label: "Icon or image",
+    default: "none",
+    options: [
+      { value: "none", label: "No logo", icon: "ban" },
+      { value: "image", label: "Your image", icon: "image-plus" },
+      ...(
+        [
+          ["link", "Link"],
+          ["wifi", "Wi-Fi"],
+          ["mail", "Email"],
+          ["phone", "Phone"],
+          ["message-square", "Message"],
+          ["contact-round", "Contact"],
+          ["map-pin", "Location"],
+          ["calendar", "Calendar"],
+          ["file-text", "Document"],
+        ] as const
+      ).map(([value, label]) => ({ value, label, icon: value })),
+    ],
+    display: "icons",
     hint: "In the middle of the code, which then gets the highest error correction to still scan.",
+    section: "Logo",
+  }),
+  logoImage: p.image({
+    label: "Logo image",
+    when: (values) => values.logo === "image",
     section: "Logo",
   }),
   logoSize: p.number({
@@ -150,7 +188,7 @@ const params = {
     min: 10,
     max: MAX_LOGO * 100,
     unit: "%",
-    when: (values) => values.logo !== null,
+    when: hasLogo,
     section: "Logo",
   }),
   body: p.choice({
@@ -213,7 +251,7 @@ const params = {
       { value: "H", label: "Highest" },
     ],
     hint: "Higher still scans when the code is damaged or dirty, but is denser.",
-    when: (values) => !values.logo,
+    when: (values) => !hasLogo(values),
     section: "Design",
   }),
   quiet: p.boolean({
@@ -283,13 +321,19 @@ async function codeFor(
           hidden: values.hidden,
         })
       : values.text;
-  const logo = values.logo && (await logoImage(values.logo));
+  const logo =
+    values.logo === "image" && values.logoImage
+      ? await logoImage(values.logoImage)
+      : null;
+  const icon = isQrIcon(values.logo) ? values.logo : null;
+  const share = values.logoSize / 100;
   const code = qrCode(text, {
     correction: values.correction,
-    logo: logo && {
-      aspect: logo.width / logo.height,
-      share: values.logoSize / 100,
-    },
+    logo: logo
+      ? { aspect: logo.width / logo.height, share }
+      : icon
+        ? { aspect: 1, share }
+        : null,
   });
   const style = { body: values.body, frame: values.frame, ball: values.ball };
   const body: Paint =
@@ -299,7 +343,9 @@ async function codeFor(
   const colors = values.eyeColors
     ? { body, frame: values.frameColor, ball: values.ballColor }
     : { body, frame: body, ball: body };
-  return { code, layers: layers(code, style, colors), logo };
+  // The icon in the background's color (white for a transparent one).
+  const badge = icon && { icon, color: light };
+  return { code, layers: layers(code, style, colors, badge), logo };
 }
 
 /** The paint as the canvas fills with it, in modules (as the paths). */
@@ -367,8 +413,23 @@ export const qr = createOp({
       offset * scale,
     );
     for (const layer of layers) {
-      ctx.fillStyle = canvasPaint(ctx, layer.fill, code.size);
-      ctx.fill(new Path2D(layer.d));
+      const paint = canvasPaint(ctx, layer.fill, code.size);
+      if (!layer.icon) {
+        ctx.fillStyle = paint;
+        ctx.fill(new Path2D(layer.d));
+        continue;
+      }
+      ctx.save();
+      ctx.translate(layer.icon.x, layer.icon.y);
+      ctx.scale(layer.icon.scale, layer.icon.scale);
+      Object.assign(ctx, {
+        strokeStyle: paint,
+        lineWidth: 2,
+        lineCap: "round",
+        lineJoin: "round",
+      });
+      ctx.stroke(new Path2D(layer.d));
+      ctx.restore();
     }
     if (logo && code.logo) {
       const box = code.logo;

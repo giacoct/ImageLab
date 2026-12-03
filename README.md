@@ -71,7 +71,8 @@ Edge, Safari); elsewhere they're worked on in sRGB.
   Italian, saved as text.
 - **QR code**: make one for a link, a text or a Wi-Fi network (phones join
   it when they scan), with no image to start from. Optionally with a logo in
-  the middle; colors (one, or a linear or radial gradient, and the corner
+  the middle: an image, or an icon (link, Wi-Fi, email, phone, message,
+  contact, location, calendar, document) on a disc of the code's color; colors (one, or a linear or radial gradient, and the corner
   eyes in their own), size and error correction can be chosen, and the
   shapes of the modules (squares, rounded, dots, lines, diamonds, small
   squares) and of the three corner eyes. Saved as PNG, which can go on to

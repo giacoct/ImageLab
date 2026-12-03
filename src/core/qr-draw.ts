@@ -19,6 +19,7 @@
  */
 
 import { QUIET, type QrCode } from "./qr";
+import { QR_ICONS, type QrIcon } from "./qr-icons";
 
 export const BODY_SHAPES = [
   "square",
@@ -60,10 +61,22 @@ export interface Colors {
   ball: Paint;
 }
 
-/** A filled path, in modules. */
+/** A filled path, in modules, or an icon's lines. */
 export interface Layer {
   d: string;
+  /** What fills it (or, for an icon, its lines). */
   fill: Paint;
+  /**
+   * For an icon (`d` in its 24 units, see `qr-icons.ts`): where its top
+   * left corner goes and how many modules a unit is. Drawn as lines.
+   */
+  icon?: { x: number; y: number; scale: number };
+}
+
+/** An icon logo: drawn in the middle as a disc of the body's paint, with the icon in `color`. */
+export interface Badge {
+  icon: QrIcon;
+  color: string;
 }
 
 /**
@@ -290,7 +303,12 @@ function alignments(code: QrCode): { x: number; y: number }[] {
  * The code drawn in its style: the body, then the frames and balls of the
  * eyes. The alignment patterns are small eyes in the body's color.
  */
-export function layers(code: QrCode, style: Style, colors: Colors): Layer[] {
+export function layers(
+  code: QrCode,
+  style: Style,
+  colors: Colors,
+  badge: Badge | null = null,
+): Layer[] {
   const corners = eyes(code.size);
   const inEye = (x: number, y: number) =>
     corners.some(
@@ -326,6 +344,33 @@ export function layers(code: QrCode, style: Style, colors: Colors): Layer[] {
         .map((eye) => ballPath(eye.x + 2, eye.y + 2, style.ball, down(eye)))
         .join(""),
       fill: colors.ball,
+    },
+    ...(badge && code.logo ? badgeLayers(code.logo, colors.body, badge) : []),
+  ];
+}
+
+/** The disc and the icon of a badge, in the logo's place. */
+function badgeLayers(
+  box: { x: number; y: number; width: number },
+  paint: Paint,
+  badge: Badge,
+): Layer[] {
+  // The icon's 24 units take 60% of the disc.
+  const scale = (box.width * 0.6) / 24;
+  const middle = { x: box.x + box.width / 2, y: box.y + box.width / 2 };
+  return [
+    {
+      d: rect(box.x, box.y, box.width, box.width, round(box.width / 2)),
+      fill: paint,
+    },
+    {
+      d: QR_ICONS[badge.icon],
+      fill: badge.color,
+      icon: {
+        x: middle.x - 12 * scale,
+        y: middle.y - 12 * scale,
+        scale,
+      },
     },
   ];
 }
@@ -381,7 +426,11 @@ export function qrSvg(
   };
   const paths = layers
     .filter((layer) => layer.d)
-    .map((layer) => `<path fill="${fill(layer.fill)}" d="${layer.d}"/>`);
+    .map((layer) =>
+      layer.icon
+        ? `<path fill="none" stroke="${fill(layer.fill)}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" transform="translate(${n(layer.icon.x)} ${n(layer.icon.y)}) scale(${n(layer.icon.scale)})" d="${layer.d}"/>`
+        : `<path fill="${fill(layer.fill)}" d="${layer.d}"/>`,
+    );
   parts.push(`<g transform="translate(${margin} ${margin})">`);
   if (gradients.length) {
     parts.push("<defs>");

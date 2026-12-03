@@ -225,6 +225,22 @@ describe("operations", () => {
     expect(pixel(sides, 1, 1)[3]).toBe(0);
   });
 
+  it("refuses an image too large for the browser, instead of leaving it blank", async () => {
+    // Past Chrome's limits: 16384² pixels, 65535 a side.
+    expect(() => createCanvas(16385, 16384)).toThrow(
+      "Too large for this browser",
+    );
+    expect(() => createCanvas(70_000, 100)).toThrow(
+      "Too large for this browser",
+    );
+    const large = createCanvas(8000, 4000);
+    expect(pixel(large, 7999, 3999)).toEqual([0, 0, 0, 0]); // tried, left blank
+    // A tool's result past them: a 5000 px margin around a 6500 px square.
+    await expect(
+      run("margin", createCanvas(6500, 6500), { size: 5000 }),
+    ).rejects.toThrow("16500 × 16500 px");
+  });
+
   it("detects the background color and removes it", async () => {
     const canvas = createCanvas(30, 30);
     const ctx = context2d(canvas);

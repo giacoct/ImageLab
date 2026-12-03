@@ -53,12 +53,38 @@ export function context2d(
   return context;
 }
 
+/**
+ * Canvases with a side longer than this are tried before use: past the
+ * browser's own limits (Chrome's: 16384² pixels, 65535 a side; others
+ * differ), it gives a canvas that silently stays blank.
+ */
+const TRIED_SIDE = 4096;
+
 /** A blank (transparent) canvas of whole-pixel size, at least 1×1. */
 export function createCanvas(width: number, height: number): OffscreenCanvas {
-  return new OffscreenCanvas(
+  const canvas = new OffscreenCanvas(
     Math.max(1, Math.round(width)),
     Math.max(1, Math.round(height)),
   );
+  if (Math.max(canvas.width, canvas.height) > TRIED_SIDE && !holds(canvas))
+    throw new Error(
+      `Too large for this browser: the image would be ${canvas.width} × ${canvas.height} px.`,
+    );
+  return canvas;
+}
+
+/** Whether the canvas keeps what's drawn on it: its last pixel, drawn and read back. */
+function holds(canvas: OffscreenCanvas): boolean {
+  const [x, y] = [canvas.width - 1, canvas.height - 1];
+  try {
+    const context = context2d(canvas);
+    context.fillRect(x, y, 1, 1);
+    const kept = context.getImageData(x, y, 1, 1).data[3] === 255;
+    context.clearRect(x, y, 1, 1);
+    return kept;
+  } catch {
+    return false;
+  }
 }
 
 /** A copy of `source` drawn at `width`×`height` (high-quality smoothing). */

@@ -21,7 +21,7 @@ import type { ColorSpace } from "../core/color";
 import { initialEncoding, type Encoding } from "../core/encoding";
 import { carriedExif } from "../core/exif";
 import { extensionFor, outputName, type ImageFormat } from "../core/files";
-import { downscaleFactor } from "../core/geometry";
+import { downscaleFactor, type Size } from "../core/geometry";
 import { describeExif, exifOf, readMetadata } from "../core/metadata";
 import { getOp } from "../ops";
 import type { Action, Op, RunContext } from "../ops/op";
@@ -377,8 +377,16 @@ export async function renderPreview(
   if (loaded.length === 0) throw new Error("Nothing to preview.");
   const scale =
     Math.min(
-      ...loaded.map(
-        (proxy) => proxy.scale * downscaleFactor(proxy.image, request.maxSide),
+      ...loaded.map((proxy, i) =>
+        Math.min(
+          proxy.scale * downscaleFactor(proxy.image, request.maxSide),
+          // A tool that enlarges the image: the result fits instead, and is
+          // no larger than a copy (zoomed in, details are sharper).
+          downscaleFactor(
+            resultSize(op, request.images[i].version, request.action),
+            Math.min(request.maxSide, PROXY_SIDE),
+          ),
+        ),
       ),
     ) / Math.max(1, Math.sqrt(loaded.length));
   const images = loaded.map((proxy) => {
@@ -391,6 +399,11 @@ export async function renderPreview(
   });
   const image = await renderOn(images, scale, request, asset);
   return { image, scale, colorSpace: workingSpace() };
+}
+
+/** The size of the result for a full-size image: that of the image, unless the tool says (see `MapOp.size`). */
+function resultSize(op: Op | null, size: Size, action: Action | null): Size {
+  return op?.kind === "map" && op.size ? op.size(size, action!.params) : size;
 }
 
 export interface Preview {
@@ -464,8 +477,9 @@ export interface Detail {
 }
 
 /**
- * The most pixels a detail is rendered from (a merge's images together):
- * an image larger than that is rendered smaller, keeping memory in bounds.
+ * The most pixels a detail is rendered from (a merge's images together), or
+ * renders (a result larger than its image): beyond, it's rendered smaller,
+ * keeping memory in bounds.
  */
 const DETAIL_PIXELS = 24_000_000;
 
@@ -491,10 +505,15 @@ export async function renderDetail(
   else workOn(request.images.map(({ version }) => version));
   const pixels = made
     ? made.width * made.height
-    : request.images.reduce(
-        (sum, { version }) => sum + version.width * version.height,
-        0,
-      );
+    : request.images.reduce((sum, { version }) => {
+        // The image, or the result if it's larger.
+        const result = resultSize(op, version, request.action);
+        const most = Math.max(
+          version.width * version.height,
+          result.width * result.height,
+        );
+        return sum + most;
+      }, 0);
   const scale = Math.min(
     1,
     Math.sqrt(DETAIL_PIXELS / pixels),

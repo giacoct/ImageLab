@@ -92,6 +92,7 @@ export const scale = mapOp({
     "Resize by a percentage, to fit a box, or to an exact width/height.",
   suffix: "scaled",
   params: PARAMS,
+  size: (size, values) => scaledSize(size, values),
   run(image, values, context) {
     // Pixel targets are relative to the full-size image; previews are smaller.
     const target = scaledSize(

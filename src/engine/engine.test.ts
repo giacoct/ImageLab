@@ -780,6 +780,25 @@ describe("preview", () => {
     expect([larger.width, larger.height]).toEqual([100, 50]);
   });
 
+  it("previews a tool that enlarges the image at the result's size", async () => {
+    const images = [await shown("small", twoTone(400, 200))];
+    // 400% of 400×200 is 1600×800: previewed 200 px wide, at 1/8 of it.
+    const enlarged = await renderPreview(
+      { images, action: action("scale", { percent: 400 }), maxSide: 200 },
+      context.asset,
+    );
+    expect([enlarged.image.width, enlarged.image.height]).toEqual([200, 100]);
+    expect(enlarged.scale).toBe(0.125);
+    // A 300 px margin makes it 1000×800: 200 px wide, the margin 60 px.
+    const framed = await renderPreview(
+      { images, action: action("margin", { size: 300 }), maxSide: 200 },
+      context.asset,
+    );
+    expect([framed.image.width, framed.image.height]).toEqual([200, 160]);
+    expect(pixel(framed.image, 59, 80)).toEqual([255, 255, 255, 255]);
+    expect(pixel(framed.image, 61, 80)).toEqual([255, 0, 0, 255]);
+  });
+
   it("shows the image as it is without a tool, or with a final or heavy one", async () => {
     const images = [await shown("plain", twoTone())];
     for (const tool of [null, action("ocr"), action("upscale")]) {

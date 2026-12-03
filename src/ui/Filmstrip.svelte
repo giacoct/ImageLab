@@ -1,8 +1,7 @@
 <!--
-  The images, as a row of thumbnails: pick one to show it (in the viewer, on
-  a tool's page). Editable (on the home page, the only place images come
-  in), it also adds and removes them. Under the row, the picked image's name
-  and details.
+  The images on a tool's page, as a row of thumbnails: pick one to show it
+  in the viewer, add more or remove them. Under the row, the picked image's
+  name and details.
 -->
 <script lang="ts">
   import Plus from "@lucide/svelte/icons/plus";
@@ -12,8 +11,6 @@
   import { session } from "../app/session.svelte";
   import { imageDetails } from "../core/files";
   import BlobImage from "./BlobImage.svelte";
-
-  let { editable = false }: { editable?: boolean } = $props();
 
   const version = $derived(session.selected?.version);
 </script>
@@ -31,28 +28,24 @@
         >
           <BlobImage blob={item.version.thumbnail} alt="" />
         </button>
-        {#if editable}
-          <button
-            class="remove icon"
-            type="button"
-            aria-label="Remove {item.version.name}"
-            title="Remove"
-            onclick={() => session.remove(item.id)}><X size={14} /></button
-          >
-        {/if}
-      </li>
-    {/each}
-    {#if editable}
-      <li>
         <button
-          class="add"
+          class="remove icon"
           type="button"
-          aria-label="Add images"
-          title="Add images"
-          onclick={chooseImages}><Plus size={20} /></button
+          aria-label="Remove {item.version.name}"
+          title="Remove"
+          onclick={() => session.remove(item.id)}><X size={14} /></button
         >
       </li>
-    {/if}
+    {/each}
+    <li>
+      <button
+        class="add"
+        type="button"
+        aria-label="Add images"
+        title="Add images"
+        onclick={chooseImages}><Plus size={20} /></button
+      >
+    </li>
   </ul>
 
   <div class="caption">
@@ -68,7 +61,7 @@
         {session.reading === 1 ? "image" : "images"}…
       </span>
     {/if}
-    {#if editable && session.items.length}
+    {#if session.items.length}
       <button class="quiet clear" type="button" onclick={() => session.clear()}>
         Remove all
       </button>

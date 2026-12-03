@@ -1,7 +1,7 @@
 /**
  * End-to-end: the built site, served as GitHub Pages serves it (`setup.ts`),
- * used in Chromium as a person would: loading images, applying tools one
- * after another, renaming and downloading the results, zooming in, on a
+ * used in Chromium as a person would: picking a tool and loading images
+ * into it, applying tools one after another, renaming and downloading the results, zooming in, on a
  * phone, and offline.
  */
 
@@ -47,7 +47,7 @@ async function openApp(options: BrowserContextOptions = {}): Promise<Page> {
   await page.goto(baseUrl);
   await until(() => page.evaluate(() => crossOriginIsolated));
   // The page is loaded again once: wait for it to be ready.
-  await page.getByRole("heading", { name: "Drop images here" }).waitFor();
+  await page.getByRole("heading", { name: "Pick a tool" }).waitFor();
   return page;
 }
 
@@ -80,7 +80,7 @@ async function picture(page: Page, width: number, height: number) {
   return Buffer.from(bytes, "base64");
 }
 
-/** Load images from the home page's file picker. */
+/** Load images into the open tool, from its file picker. */
 async function load(
   page: Page,
   files: { name: string; width: number; height: number }[],
@@ -95,8 +95,8 @@ async function load(
   const chooser = page.waitForEvent("filechooser");
   await page.getByRole("button", { name: "Choose images" }).click();
   await (await chooser).setFiles(chosen);
-  const count = files.length === 1 ? "1 image" : `${files.length} images`;
-  await page.getByRole("heading", { name: count, exact: true }).waitFor();
+  for (const { name } of files)
+    await page.getByRole("button", { name: `Show ${name}` }).waitFor();
 }
 
 /** A tool's link reads its title, then its description. */
@@ -109,12 +109,11 @@ async function openTool(page: Page, title: string) {
 describe("ImageLab", () => {
   it("applies tools one after another, and downloads the results renamed", async () => {
     const page = await openApp({ acceptDownloads: true });
+    await openTool(page, "Scale");
     await load(page, [
       { name: "beach.png", width: 300, height: 200 },
       { name: "hills.png", width: 200, height: 200 },
     ]);
-
-    await openTool(page, "Scale");
     await page.getByRole("button", { name: "Apply to 2 images" }).click();
     await page
       .getByRole("heading", { name: "2 results", exact: true })
@@ -122,9 +121,8 @@ describe("ImageLab", () => {
     await expect(page.getByText("150 × 100").count()).resolves.toBe(1);
     await page.getByRole("button", { name: "Use as input" }).click();
 
-    await page
-      .getByRole("heading", { name: "2 images", exact: true })
-      .waitFor();
+    // Back on the home page, the results wait for the next tool.
+    await page.getByText("2 images ready").waitFor();
     await openTool(page, "Convert format");
     await page.getByRole("button", { name: "WebP", exact: true }).click();
     await page.getByRole("button", { name: "Apply to 2 images" }).click();
@@ -148,10 +146,36 @@ describe("ImageLab", () => {
     await page.context().close();
   });
 
+  it("keeps dropped images for the tools, until they're removed", async () => {
+    const page = await openApp();
+    // Dropped on the home page, they wait above the tools.
+    const png = (await picture(page, 120, 80)).toString("base64");
+    await page.evaluate((base64) => {
+      const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+      const data = new DataTransfer();
+      data.items.add(new File([bytes], "drop.png", { type: "image/png" }));
+      for (const type of ["dragenter", "dragover", "drop"])
+        dispatchEvent(
+          new DragEvent(type, { dataTransfer: data, cancelable: true }),
+        );
+    }, png);
+    await page.getByText("1 image ready").waitFor();
+
+    // Any tool starts from them; removed, the tool asks for images again.
+    await openTool(page, "Scale");
+    await page.getByRole("button", { name: "Apply to 1 image" }).waitFor();
+    await page.getByRole("button", { name: "Remove drop.png" }).click();
+    await page.getByRole("button", { name: "Choose images" }).waitFor();
+    await page.getByRole("button", { name: /Tools/ }).click();
+    await page.getByRole("heading", { name: "Pick a tool" }).waitFor();
+    await expect(page.getByText("image ready").count()).resolves.toBe(0);
+    await page.context().close();
+  });
+
   it("zoomed in, shows the part in view as sharp as the full-size result", async () => {
     const page = await openApp();
-    await load(page, [{ name: "wide.png", width: 3000, height: 2000 }]);
     await openTool(page, "Add margin");
+    await load(page, [{ name: "wide.png", width: 3000, height: 2000 }]);
     const detail = page.locator("canvas.detail");
     const shown = async () =>
       !(await detail.getAttribute("class"))?.includes("hidden");
@@ -194,8 +218,8 @@ describe("ImageLab", () => {
 
   it("on a phone, lets the preview scroll away from the settings", async () => {
     const page = await openApp({ ...devices["Pixel 7"] });
-    await load(page, [{ name: "photo.png", width: 400, height: 300 }]);
     await openTool(page, "Adjust & filters");
+    await load(page, [{ name: "photo.png", width: 400, height: 300 }]);
     // The preview moves up with the page instead of staying at the top.
     const stage = page.getByRole("application");
     const before = (await stage.boundingBox())!.y;
@@ -218,9 +242,9 @@ describe("ImageLab", () => {
     const page = await openApp();
     await page.context().setOffline(true);
     await page.reload();
-    await page.getByRole("heading", { name: "Drop images here" }).waitFor();
-    await load(page, [{ name: "photo.png", width: 200, height: 100 }]);
+    await page.getByRole("heading", { name: "Pick a tool" }).waitFor();
     await openTool(page, "Scale");
+    await load(page, [{ name: "photo.png", width: 200, height: 100 }]);
     await page.getByRole("button", { name: "Apply to 1 image" }).click();
     await page.getByRole("heading", { name: "Result", exact: true }).waitFor();
     await page.context().close();
@@ -230,7 +254,7 @@ describe("ImageLab", () => {
     const page = await openApp();
     await page.goto(`${baseUrl}#/%`);
     await page.reload();
-    await page.getByRole("heading", { name: "Drop images here" }).waitFor();
+    await page.getByRole("heading", { name: "Pick a tool" }).waitFor();
     await page.context().close();
   });
 });

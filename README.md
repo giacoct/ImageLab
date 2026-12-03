@@ -3,10 +3,9 @@
 Image tools that run entirely in the browser. There is no server and nothing
 is uploaded.
 
-Load some images on the home page and pick a tool. Each tool is a page of
-its own, and the browser's Back button returns to the home page. A tool can
-also be opened first: without images it stays greyed out until you go back
-and load some. Tweak the settings while a live preview shows the result
+Pick a tool on the home page, then drop, paste or choose the images to work
+on. Each tool is a page of its own, and the browser's Back button returns to
+the home page. Tweak the settings while a live preview shows the result
 (zoom in to look closely: what's in view is rendered from the full-size
 image, as sharp as the result), then apply the tool to all the images at
 once.
@@ -14,6 +13,8 @@ Results can be renamed before they're saved (tap a name to change it).
 Download the results, one by one or as a ZIP, share them to another app, or
 use them as the input of another tool: crop, then scale, then convert to
 WebP, then compress to 200 KB, without downloading anything in between.
+The images stay loaded when you go back to the tools, ready for the next
+one.
 
 Once opened, ImageLab works offline too. The larger parts of some tools
 (Upscale with AI, Extract text, AVIF and HEIC files) are downloaded the

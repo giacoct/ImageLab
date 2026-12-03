@@ -1,16 +1,15 @@
 <!--
-  The home page: the only place images come in (choosing, dropping or
-  pasting them), and the list of tools, each a page of its own. A tool can
-  be opened first; without images it waits for you to come back here.
+  The home page: the tools, each a page of its own, where its images are
+  loaded. Images already loaded (a tool's results used as input, photos
+  shared to the app) wait in a bar above them for the next tool; dropping
+  or pasting images here adds to them.
 -->
 <script lang="ts">
-  import { chooseImages } from "../app/picker";
   import { toolHref } from "../app/router";
   import { session } from "../app/session.svelte";
   import { OPS } from "../ops";
-  import DropOverlay from "./DropOverlay.svelte";
+  import BlobImage from "./BlobImage.svelte";
   import Failures from "./Failures.svelte";
-  import Filmstrip from "./Filmstrip.svelte";
   import { TOOL_LOOKS } from "./tools";
 
   const count = $derived(session.items.length);
@@ -29,38 +28,42 @@
   </header>
 
   <main>
+    {#if count || session.reading}
+      <section class="ready" aria-label="Images ready">
+        <ul class="thumbs">
+          {#each session.items.slice(0, 4) as item (item.id)}
+            <li class="checker">
+              <BlobImage blob={item.version.thumbnail} alt="" />
+            </li>
+          {/each}
+        </ul>
+        <p>
+          {#if count}
+            <span class="count"
+              >{count === 1 ? "1 image" : `${count} images`} ready for the next tool</span
+            >
+          {/if}
+          {#if session.reading}
+            <span class="hint">Reading {session.reading}…</span>
+          {/if}
+        </p>
+        <button
+          class="quiet clear"
+          type="button"
+          onclick={() => session.clear()}
+        >
+          Clear
+        </button>
+      </section>
+    {/if}
+    <Failures />
+
     <section
-      class="intake"
-      aria-labelledby="intake-title"
+      class="tools"
+      aria-labelledby="tools-title"
       style:--spectrum={spectrum}
     >
-      {#if count === 0}
-        <h1 id="intake-title" class="display">Drop images here</h1>
-        <p class="lead muted">
-          Or paste them, or choose them from your device. JPEG, PNG, WebP, AVIF,
-          GIF and HEIC.
-        </p>
-        <div>
-          <button class="primary" type="button" onclick={chooseImages}>
-            Choose images
-          </button>
-        </div>
-        {#if session.reading}
-          <p class="hint">Reading {session.reading}…</p>
-        {/if}
-      {:else}
-        <h1 id="intake-title" class="display">
-          {count === 1 ? "1 image" : `${count} images`}
-        </h1>
-        <Filmstrip editable />
-      {/if}
-      <Failures />
-    </section>
-
-    <section class="tools" aria-labelledby="tools-title">
-      <h2 id="tools-title">
-        {count ? "Pick a tool" : "Then pick a tool"}
-      </h2>
+      <h1 id="tools-title" class="display">Pick a tool</h1>
       <ul>
         {#each OPS as op (op.id)}
           {@const look = TOOL_LOOKS[op.id]}
@@ -82,8 +85,6 @@
     </section>
   </main>
 </div>
-
-<DropOverlay />
 
 <style>
   .home {
@@ -109,24 +110,77 @@
 
   main {
     display: grid;
-    gap: 2.5rem;
+    gap: 1rem;
+  }
+
+  .ready {
+    align-items: center;
+    background: var(--sheet);
+    border-radius: calc(var(--radius) * 1.5);
+    display: flex;
+    gap: 0.75rem;
+    padding: 0.6rem 0.75rem;
+  }
+
+  .thumbs {
+    display: flex;
+    flex: none;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  /* Overlapping, like a small stack. */
+  .thumbs li {
+    border-radius: 6px;
+    box-shadow: 0 0 0 2px var(--sheet);
+    height: 2.5rem;
+    overflow: hidden;
+    width: 2.5rem;
+  }
+
+  .thumbs li + li {
+    margin-left: -1rem;
+  }
+
+  .thumbs :global(img) {
+    height: 100%;
+    object-fit: cover;
+    width: 100%;
+  }
+
+  .ready p {
+    display: flex;
+    flex: 1;
+    flex-wrap: wrap;
+    gap: 0 0.5rem;
+    min-width: 0;
+  }
+
+  .count {
+    font-weight: 550;
+  }
+
+  .clear {
+    color: var(--muted);
+    flex: none;
   }
 
   /*
-   * The one bold thing on the page: the invitation to drop images, topped
-   * with a stripe of all the tools' colors.
+   * The one bold thing on the page: the tools, topped with a stripe of
+   * all their colors.
    */
-  .intake {
+  .tools {
     background: var(--sheet);
     border-radius: calc(var(--radius) * 2);
     display: grid;
     gap: 1rem;
     overflow: hidden;
-    padding: clamp(1.5rem, 5vw, 3rem);
+    padding: clamp(1.25rem, 4vw, 2.5rem) clamp(0.5rem, 3vw, 1.75rem);
     position: relative;
   }
 
-  .intake::before {
+  .tools::before {
     background: var(--spectrum);
     content: "";
     height: 6px;
@@ -140,20 +194,6 @@
     font-weight: 600;
     letter-spacing: -0.025em;
     line-height: 1.02;
-  }
-
-  .lead {
-    font-size: var(--text-lead);
-    max-width: 34rem;
-  }
-
-  .tools {
-    display: grid;
-    gap: 0.75rem;
-  }
-
-  .tools h2 {
-    font-size: var(--text-lead);
     padding: 0 0.75rem;
   }
 

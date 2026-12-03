@@ -2,16 +2,18 @@
   A tool's page: the viewer (or the crop box) as large as the screen allows,
   the images under it, and the settings, Apply and the results beside it on
   a wide screen, below it on a phone, where the viewer scrolls away with the
-  page, leaving the screen to the settings, and Apply stays at the bottom. Images are loaded only on the home
-  page: without any, the tool is shown greyed out and disabled, with a way
-  back to load them.
+  page, leaving the screen to the settings, and Apply stays at the bottom.
+  Images are loaded here: without any, the viewer's place invites to drop,
+  paste or choose them, and the settings wait greyed out.
 -->
 <script lang="ts">
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
+  import ImagePlus from "@lucide/svelte/icons/image-plus";
   import { untrack } from "svelte";
   import LoaderCircle from "@lucide/svelte/icons/loader-circle";
   import ScanSearch from "@lucide/svelte/icons/scan-search";
 
+  import { chooseImages } from "../app/picker";
   import { goHome } from "../app/router";
   import { formatBytes } from "../core/files";
   import { session } from "../app/session.svelte";
@@ -87,12 +89,13 @@
         {#if session.reading}
           <p class="muted">Reading images…</p>
         {:else}
-          <p class="empty-title">No images yet</p>
+          <p class="empty-title">Drop images here</p>
           <p class="muted">
-            {op.title} works on the images you load on the home page.
+            Or paste them, or choose them from your device. JPEG, PNG, WebP,
+            AVIF, GIF and HEIC.
           </p>
-          <button class="primary" type="button" onclick={goHome}>
-            <ArrowLeft size={18} /> Go back and add images
+          <button class="primary" type="button" onclick={chooseImages}>
+            <ImagePlus size={18} /> Choose images
           </button>
         {/if}
       </div>

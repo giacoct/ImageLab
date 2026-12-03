@@ -8,7 +8,6 @@ import {
   placement,
   qrCode,
   QUIET,
-  wifiText,
   type QrCode,
   type QrOptions,
 } from "./qr";
@@ -120,38 +119,6 @@ describe("qrCode", () => {
     for (let y = cleared!.y; y < cleared!.y + cleared!.height; y++)
       for (let x = cleared!.x; x < cleared!.x + cleared!.width; x++)
         expect(code.dark[y][x]).toBe(false);
-  });
-});
-
-describe("wifiText", () => {
-  it("writes the network as phones read it, escaping what the format uses", () => {
-    expect(
-      wifiText({
-        ssid: 'Home;"5G"',
-        password: "a\\b:c,d",
-        security: "WPA",
-        hidden: false,
-      }),
-    ).toBe('WIFI:T:WPA;S:Home\\;\\"5G\\";P:a\\\\b\\:c\\,d;;');
-    expect(
-      wifiText({
-        ssid: "Cafe",
-        password: "x",
-        security: "nopass",
-        hidden: true,
-      }),
-    ).toBe("WIFI:T:nopass;S:Cafe;H:true;;");
-  });
-
-  it("asks for what's missing", () => {
-    const wifi = {
-      ssid: "",
-      password: "",
-      security: "WPA",
-      hidden: false,
-    } as const;
-    expect(() => wifiText(wifi)).toThrow("network's name");
-    expect(() => wifiText({ ...wifi, ssid: "Home" })).toThrow("password");
   });
 });
 

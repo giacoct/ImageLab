@@ -840,6 +840,39 @@ describe("QR code", () => {
     expect(detail.image.width).toBe(1000);
   });
 
+  it("holds each kind of content as phones read it", async () => {
+    const contents: [Record<string, unknown>, string][] = [
+      [
+        { content: "email", email: "ann@example.com", subject: "Hi" },
+        "mailto:ann@example.com?subject=Hi",
+      ],
+      [{ content: "phone", phone: "+1 555 0100" }, "tel:+15550100"],
+      [
+        { content: "sms", phone: "+1 555 0100", message: "On my way" },
+        "SMSTO:+15550100:On my way",
+      ],
+      [
+        { content: "contact", firstName: "Ann", lastName: "Lee" },
+        "BEGIN:VCARD\r\nVERSION:3.0\r\nN:Lee;Ann;;;\r\nFN:Ann Lee\r\nEND:VCARD",
+      ],
+      [
+        { content: "place", place: "45.4642, 9.19" },
+        "https://www.google.com/maps/search/?api=1&query=45.4642%2C%209.19",
+      ],
+    ];
+    for (const [params, text] of contents) {
+      const made = (await create(
+        action("qr", { size: 600, ...params }),
+        context,
+      )) as Version;
+      const image = (await decode(made.pixels)).image;
+      expect(await zxingRead(image)).toBe(text);
+    }
+    await expect(
+      create(action("qr", { content: "contact" }), context),
+    ).rejects.toThrow(/contact's name/);
+  });
+
   it("is made in the engine worker", async () => {
     const made = await engine.run("create", {
       action: action("qr", { content: "wifi", ssid: "Home", password: "pw" }),

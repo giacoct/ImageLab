@@ -69,18 +69,20 @@ Edge, Safari); elsewhere they're worked on in sRGB.
 - **Convert to SVG**: trace the image into vector shapes, saved as SVG.
 - **Extract text (OCR)**: read the text in the image, in English and/or
   Italian, saved as text.
-- **QR code**: make one for a link, a text or a Wi-Fi network (phones join
-  it when they scan), with no image to start from. Optionally with a logo in
-  the middle: an image, or an icon (link, Wi-Fi, email, phone, message,
-  contact, location, calendar, document) on a disc of the code's color; colors (one, or a linear or radial gradient, and the corner
-  eyes in their own), size and error correction can be chosen, and the
-  shapes of the modules (squares, rounded, dots, lines, diamonds, small
-  squares) and of the three corner eyes. Saved as PNG, which can go on to
-  other tools, or SVG for print. It's checked to scan: every color needs
-  enough contrast with the background, a logo gets the highest error
-  correction and at most a quarter of the code's width, and every
-  combination of shapes is tested with ZXing, the reader behind many phone
-  apps.
+- **QR code**: make one for a link or a text, or for phones to join a
+  Wi-Fi network, write an email, call a number, send a text message, save
+  a contact (vCard) or find a place on a map (an address or coordinates,
+  as a Google Maps link), with no image to start from. Choose its colors
+  (one, a linear or a radial gradient, and the corner eyes in their own),
+  the shapes of its modules (squares, rounded, dots, lines, diamonds, small
+  squares) and of its eyes, its size and error correction, and optionally
+  a logo in the middle: your image, or an icon (link, Wi-Fi, email, phone,
+  message, contact, location, calendar, document) on a disc of the code's
+  color. Saved as PNG, which can go on to other tools, or SVG for print.
+  It's checked to scan: every color needs enough contrast with the
+  background, a logo gets the highest error correction and at most a
+  quarter of the code's width, and every combination of shapes is tested
+  with ZXing, the reader behind many phone apps.
 
 Images keep their format unless Convert format changes it. HEIC photos
 can be opened too.

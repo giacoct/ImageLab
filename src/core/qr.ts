@@ -1,7 +1,7 @@
 /**
- * QR codes: the text a code holds (as typed, or a Wi-Fi network as phones
- * read it), its modules (`uqr`, after ISO/IEC 18004), where they go in the
- * image and which colors they may have. How they look is `qr-draw.ts`.
+ * QR codes: their modules (`uqr`, after ISO/IEC 18004), where they go in
+ * the image and which colors they may have. The text they hold is
+ * `qr-content.ts`, how they look `qr-draw.ts`.
  *
  * Built to scan. Every module is the same whole number of pixels, with the
  * standard quiet zone around them. A logo takes the middle of the code: the
@@ -15,26 +15,6 @@
 import { encode } from "uqr";
 
 export type Correction = "L" | "M" | "Q" | "H";
-
-export interface Wifi {
-  ssid: string;
-  password: string;
-  security: "WPA" | "WEP" | "nopass";
-  hidden: boolean;
-}
-
-/** The text a phone reads as a Wi-Fi network to join. */
-export function wifiText({ ssid, password, security, hidden }: Wifi): string {
-  if (!ssid) throw new Error("Type the network's name.");
-  if (security !== "nopass" && !password)
-    throw new Error("Type the network's password.");
-  // Backslash before the characters the format uses.
-  const escape = (text: string) => text.replace(/[\\;,:"]/g, "\\$&");
-  const fields = [`T:${security}`, `S:${escape(ssid)}`];
-  if (security !== "nopass") fields.push(`P:${escape(password)}`);
-  if (hidden) fields.push("H:true");
-  return `WIFI:${fields.join(";")};;`;
-}
 
 /** The quiet zone the standard asks for around the code, in modules. */
 export const QUIET = 4;

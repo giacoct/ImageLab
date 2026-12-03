@@ -1,7 +1,9 @@
 /**
- * QR code: made from a text, a link or a Wi-Fi network, with no image in,
- * as a PNG (which can go on to other tools) or an SVG. Its modules and
- * eyes can take other shapes and colors, and a logo (an image, or an icon
+ * QR code: made from a text or a link, or for phones to join a Wi-Fi
+ * network, write an email, call, text, save a contact or find a place
+ * (`core/qr-content.ts`), with no image in, as a PNG (which can go on to
+ * other tools) or an SVG. Its modules and eyes can take other shapes and
+ * colors, and a logo (an image, or an icon
  * from `core/qr-icons.ts`) can go in the middle. The code itself is
  * worked out in `core/qr.ts`, which also keeps it scannable, and drawn as
  * in `core/qr-draw.ts`, the same for both formats.
@@ -18,9 +20,16 @@ import {
   MAX_LOGO,
   placement,
   qrCode,
-  wifiText,
   type QrCode,
 } from "../core/qr";
+import {
+  contactText,
+  emailText,
+  phoneText,
+  placeText,
+  smsText,
+  wifiText,
+} from "../core/qr-content";
 import {
   BALL_SHAPES,
   BODY_SHAPES,
@@ -42,6 +51,12 @@ import {
 import { decode } from "../engine/decode";
 import { createOp } from "./op";
 
+/** Shown for these kinds of content. */
+const is =
+  (...contents: string[]) =>
+  (values: AnyValues) =>
+    contents.includes(values.content as string);
+
 /** Whether the settings put a logo in: an icon, or an image that's been picked. */
 function hasLogo(values: AnyValues): boolean {
   return values.logo === "image"
@@ -56,6 +71,11 @@ const params = {
     options: [
       { value: "text", label: "Text or link" },
       { value: "wifi", label: "Wi-Fi" },
+      { value: "email", label: "Email" },
+      { value: "phone", label: "Phone call" },
+      { value: "sms", label: "Text message (SMS)" },
+      { value: "contact", label: "Contact" },
+      { value: "place", label: "Location" },
     ],
     section: "Content",
   }),
@@ -64,13 +84,13 @@ const params = {
     default: "",
     multiline: true,
     placeholder: "https://",
-    when: (values) => values.content === "text",
+    when: is("text"),
     section: "Content",
   }),
   ssid: p.text({
     label: "Network name",
     default: "",
-    when: (values) => values.content === "wifi",
+    when: is("wifi"),
     section: "Content",
   }),
   security: p.choice({
@@ -82,7 +102,7 @@ const params = {
       { value: "nopass", label: "None" },
     ],
     hint: "WPA also covers WPA2 and WPA3.",
-    when: (values) => values.content === "wifi",
+    when: is("wifi"),
     section: "Content",
   }),
   password: p.text({
@@ -94,7 +114,68 @@ const params = {
   hidden: p.boolean({
     label: "Hidden network",
     default: false,
-    when: (values) => values.content === "wifi",
+    when: is("wifi"),
+    section: "Content",
+  }),
+  firstName: p.text({
+    label: "First name",
+    default: "",
+    when: is("contact"),
+    section: "Content",
+  }),
+  lastName: p.text({
+    label: "Last name",
+    default: "",
+    when: is("contact"),
+    section: "Content",
+  }),
+  email: p.text({
+    label: (values) => (values.content === "email" ? "To" : "Email (optional)"),
+    default: "",
+    placeholder: "name@example.com",
+    when: is("email", "contact"),
+    section: "Content",
+  }),
+  subject: p.text({
+    label: "Subject (optional)",
+    default: "",
+    when: is("email"),
+    section: "Content",
+  }),
+  phone: p.text({
+    label: (values) =>
+      values.content === "contact" ? "Phone (optional)" : "Phone number",
+    default: "",
+    placeholder: "+1 555 0100",
+    when: is("phone", "sms", "contact"),
+    section: "Content",
+  }),
+  message: p.text({
+    label: "Message (optional)",
+    default: "",
+    multiline: true,
+    when: is("email", "sms"),
+    section: "Content",
+  }),
+  organization: p.text({
+    label: "Organization (optional)",
+    default: "",
+    when: is("contact"),
+    section: "Content",
+  }),
+  website: p.text({
+    label: "Website (optional)",
+    default: "",
+    placeholder: "https://",
+    when: is("contact"),
+    section: "Content",
+  }),
+  place: p.text({
+    label: "Address or coordinates",
+    default: "",
+    placeholder: "45.4642, 9.1900",
+    hint: "Opens in Google Maps on any phone.",
+    when: is("place"),
     section: "Content",
   }),
   fill: p.choice({
@@ -299,6 +380,35 @@ function logoImage(logo: ImageValue): Promise<Img> {
   return logoCache.image;
 }
 
+/** The text the code holds, as phones read it. */
+function contentText(values: Values<typeof params>): string {
+  switch (values.content) {
+    case "wifi":
+      return wifiText({
+        ssid: values.ssid,
+        password: values.password,
+        security: values.security,
+        hidden: values.hidden,
+      });
+    case "email":
+      return emailText({
+        to: values.email,
+        subject: values.subject,
+        body: values.message,
+      });
+    case "phone":
+      return phoneText(values.phone);
+    case "sms":
+      return smsText(values.phone, values.message);
+    case "contact":
+      return contactText(values);
+    case "place":
+      return placeText(values.place);
+    default:
+      return values.text;
+  }
+}
+
 /** The code the settings ask for, its layers, and the logo's image if there's one. */
 async function codeFor(
   values: Values<typeof params>,
@@ -312,15 +422,7 @@ async function codeFor(
     checkColors(values.frameColor, light, "eye frame color");
     checkColors(values.ballColor, light, "eye ball color");
   }
-  const text =
-    values.content === "wifi"
-      ? wifiText({
-          ssid: values.ssid,
-          password: values.password,
-          security: values.security,
-          hidden: values.hidden,
-        })
-      : values.text;
+  const text = contentText(values);
   const logo =
     values.logo === "image" && values.logoImage
       ? await logoImage(values.logoImage)
@@ -386,7 +488,7 @@ export const qr = createOp({
   kind: "create",
   title: "QR code",
   description:
-    "Make a QR code for a link, a text or a Wi-Fi network, with a logo if you like.",
+    "Make a QR code for a link, Wi-Fi, a contact and more, in your colors and shapes, with a logo if you like.",
   suffix: "qr-code",
   params,
   size: ({ size }) => ({ width: size, height: size }),

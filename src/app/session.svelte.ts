@@ -150,8 +150,12 @@ class Session {
     // Added together once all are read, in the order they were chosen
     // (which is also the order Merge images follows).
     const added = opened.filter((item) => item !== null);
+    const first = this.items.length === 0;
     if (added.length) this.items = [...this.items, ...added];
     if (failures.length) this.failures = [...this.failures, ...failures];
+    // Loaded into Remove background: its color is theirs to start from.
+    if (first && added.length && this.tool?.op === "remove-background")
+      void this.detectBackground();
   }
 
   remove(id: string): void {

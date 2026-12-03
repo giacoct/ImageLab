@@ -12,7 +12,8 @@ export const removeBackground = mapOp({
   description: "Make a plain background transparent: logos, products, scans.",
   suffix: "nobg",
   params: {
-    // Detected when the tool opens, and on demand (session.detectBackground).
+    // Detected from the first image, when the tool opens or when it's
+    // loaded into it, and on demand (session.detectBackground).
     color: p.color({ label: "Background color", default: "#ffffff" }),
     connected: p.boolean({
       label: "Only around the subject",

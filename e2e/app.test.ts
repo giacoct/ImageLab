@@ -172,6 +172,33 @@ describe("ImageLab", () => {
     await page.context().close();
   });
 
+  it("finds the background of an image loaded into Remove background", async () => {
+    const page = await openApp();
+    await openTool(page, "Remove background");
+    const chooser = page.waitForEvent("filechooser");
+    await page.getByRole("button", { name: "Choose images" }).click();
+    const png = await page.evaluate(async () => {
+      const canvas = new OffscreenCanvas(120, 80);
+      const ctx = canvas.getContext("2d")!;
+      ctx.fillStyle = "#2255aa";
+      ctx.fillRect(0, 0, 120, 80);
+      ctx.fillStyle = "#ffcc00";
+      ctx.fillRect(40, 20, 40, 40);
+      const bytes = await (await canvas.convertToBlob()).arrayBuffer();
+      return [...new Uint8Array(bytes)];
+    });
+    await (
+      await chooser
+    ).setFiles({
+      name: "logo.png",
+      mimeType: "image/png",
+      buffer: Buffer.from(png),
+    });
+    const color = page.locator('input[type="color"]');
+    await until(async () => (await color.inputValue()) === "#2255aa");
+    await page.context().close();
+  });
+
   it("makes a QR code with no images, and takes it further", async () => {
     const page = await openApp({ acceptDownloads: true });
     await openTool(page, "QR code");

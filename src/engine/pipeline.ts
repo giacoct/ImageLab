@@ -1,6 +1,7 @@
 /**
  * The engine's work, inside a worker: open a file, apply a tool to images,
- * turn an image into text or SVG (`finish`), save an image to its file, and
+ * turn an image into text or SVG (`finish`), make one from nothing (`create`),
+ * save an image to its file, and
  * render live previews on downscaled copies with the same operations (and,
  * zoomed in, parts of the result at full size: `renderDetail`).
  *
@@ -134,7 +135,8 @@ export async function apply(
   context: RunContext,
 ): Promise<Version[]> {
   const op = getOp(action.op);
-  if (op.kind === "final") throw new Error(`${op.title} doesn't make images.`);
+  if (op.kind === "final" || op.kind === "create")
+    throw new Error(`${op.title} doesn't take images.`);
   if (inputs.length === 0) throw new Error("Add images first.");
   workOn(inputs);
 
@@ -239,6 +241,40 @@ export async function finish(
 }
 
 /**
+ * Run a create tool (QR code): the image it makes, as if it were opened
+ * from a PNG file, or the file it writes instead (an SVG).
+ */
+export async function create(
+  action: Action,
+  context: RunContext,
+): Promise<Version | Output> {
+  const op = getOp(action.op);
+  if (op.kind !== "create") throw new Error(`${op.title} needs images.`);
+  // Settings' colors are sRGB.
+  workIn("srgb");
+  const blob = await op.vector?.(action.params, context);
+  if (blob) {
+    const type = blob.type.split(";")[0];
+    const name = outputName(op.suffix, null, EXTENSIONS[type] ?? "bin");
+    return { name, blob, thumbnail: blob };
+  }
+  const image = await op.run(action.params, context);
+  return {
+    name: `${op.suffix}.png`,
+    pixels: await losslessPng(image),
+    width: image.width,
+    height: image.height,
+    thumbnail: await thumbnailOf(image),
+    encoding: initialEncoding("image/png"),
+    file: null,
+    suffix: null,
+    metadata: [],
+    exif: null,
+    colorSpace: workingSpace(),
+  };
+}
+
+/**
  * The file to download: the one already written, unless it's an input file
  * the app can't write (HEIC, GIF…), else the pixels encoded now.
  */
@@ -324,6 +360,16 @@ export async function renderPreview(
   request: PreviewRequest,
   asset: RunContext["asset"],
 ): Promise<Preview> {
+  const op = request.action && getOp(request.action.op);
+  if (op?.kind === "create") {
+    workIn("srgb");
+    const scale = downscaleFactor(
+      op.size(request.action!.params),
+      request.maxSide,
+    );
+    const image = await renderOn([], scale, request, asset);
+    return { image, scale, colorSpace: workingSpace() };
+  }
   workOn(request.images.map(({ version }) => version));
   const loaded = await Promise.all(
     request.images.map(({ key, version }) => proxyFor(key, version.pixels)),
@@ -370,6 +416,8 @@ async function renderOn(
   const values = request.action!.params;
   const context = { scale, asset };
   switch (op.kind) {
+    case "create":
+      return op.run(values, context);
     case "map":
       return op.run(images[0], values, context);
     case "combine":
@@ -435,12 +483,18 @@ export async function renderDetail(
   request: DetailRequest,
   asset: RunContext["asset"],
 ): Promise<Detail> {
-  if (request.images.length === 0) throw new Error("Nothing to preview.");
-  workOn(request.images.map(({ version }) => version));
-  const pixels = request.images.reduce(
-    (sum, { version }) => sum + version.width * version.height,
-    0,
-  );
+  const op = request.action && getOp(request.action.op);
+  const made = op?.kind === "create" ? op.size(request.action!.params) : null;
+  if (!made && request.images.length === 0)
+    throw new Error("Nothing to preview.");
+  if (made) workIn("srgb");
+  else workOn(request.images.map(({ version }) => version));
+  const pixels = made
+    ? made.width * made.height
+    : request.images.reduce(
+        (sum, { version }) => sum + version.width * version.height,
+        0,
+      );
   const scale = Math.min(
     1,
     Math.sqrt(DETAIL_PIXELS / pixels),

@@ -13,6 +13,7 @@ import Eraser from "@lucide/svelte/icons/eraser";
 import Frame from "@lucide/svelte/icons/frame";
 import MapPinOff from "@lucide/svelte/icons/map-pin-off";
 import PenTool from "@lucide/svelte/icons/pen-tool";
+import QrCode from "@lucide/svelte/icons/qr-code";
 import Replace from "@lucide/svelte/icons/replace";
 import Scaling from "@lucide/svelte/icons/scaling";
 import ScanText from "@lucide/svelte/icons/scan-text";
@@ -39,4 +40,5 @@ export const TOOL_LOOKS: Record<string, ToolLook> = {
   "strip-metadata": { icon: MapPinOff, color: "#6741d9", soft: "#e5dbff" },
   vectorize: { icon: PenTool, color: "#9c36b5", soft: "#f3d9fa" },
   ocr: { icon: ScanText, color: "#c2255c", soft: "#ffdeeb" },
+  qr: { icon: QrCode, color: "#a61e4d", soft: "#fcc2d7" },
 };

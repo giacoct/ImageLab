@@ -4,7 +4,7 @@ Image tools that run entirely in the browser. There is no server and nothing
 is uploaded.
 
 Pick a tool on the home page, then drop, paste or choose the images to work
-on. Each tool is a page of its own, and the browser's Back button returns to
+on (QR code starts from a text instead). Each tool is a page of its own, and the browser's Back button returns to
 the home page. Tweak the settings while a live preview shows the result
 (zoom in to look closely: what's in view is rendered from the full-size
 image, as sharp as the result), then apply the tool to all the images at
@@ -69,6 +69,12 @@ Edge, Safari); elsewhere they're worked on in sRGB.
 - **Convert to SVG**: trace the image into vector shapes, saved as SVG.
 - **Extract text (OCR)**: read the text in the image, in English and/or
   Italian, saved as text.
+- **QR code**: make one for a link, a text or a Wi-Fi network (phones join
+  it when they scan), with no image to start from. Optionally with a logo in
+  the middle; colors, size and error correction can be chosen. Saved as PNG,
+  which can go on to other tools, or SVG for print. It's checked to scan:
+  the colors need enough contrast, and a logo gets the highest error
+  correction and at most a quarter of the code's width.
 
 Images keep their format unless Convert format changes it. HEIC photos
 can be opened too.

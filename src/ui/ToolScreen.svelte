@@ -4,7 +4,8 @@
   a wide screen, below it on a phone, where the viewer scrolls away with the
   page, leaving the screen to the settings, and Apply stays at the bottom.
   Images are loaded here: without any, the viewer's place invites to drop,
-  paste or choose them, and the settings wait greyed out.
+  paste or choose them, and the settings wait greyed out. A create tool (QR
+  code) takes none: its settings make the image.
 -->
 <script lang="ts">
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
@@ -29,6 +30,9 @@
   let { op }: { op: NonNullable<typeof session.op> } = $props();
 
   const count = $derived(session.items.length);
+  const creates = $derived(op.kind === "create");
+  /** Images to work on, or none needed. */
+  const ready = $derived(creates || count > 0);
   const look = $derived(TOOL_LOOKS[op.id]);
   /** Compress and Convert format tell what the file will be like. */
   const estimates = $derived(op.id === "compress" || op.id === "convert");
@@ -65,6 +69,7 @@
   });
 
   const applyLabel = $derived.by(() => {
+    if (creates) return `Create ${op.title}`;
     if (count === 0) return "Apply";
     const images = count === 1 ? "1 image" : `${count} images`;
     return op.kind === "combine" ? `Merge ${images}` : `Apply to ${images}`;
@@ -84,7 +89,7 @@
   </header>
 
   <div class="stage">
-    {#if count === 0}
+    {#if !ready}
       <div class="empty">
         {#if session.reading}
           <p class="muted">Reading images…</p>
@@ -106,16 +111,11 @@
     {/if}
   </div>
 
-  {#if count}
+  {#if count && !creates}
     <div class="strip"><Filmstrip /></div>
   {/if}
 
-  <aside
-    class="panel"
-    class:off={count === 0}
-    inert={count === 0}
-    aria-label="Settings"
-  >
+  <aside class="panel" class:off={!ready} inert={!ready} aria-label="Settings">
     <div class="settings">
       <p class="muted">{op.description}</p>
 
@@ -129,8 +129,9 @@
           idPrefix={op.id}
           onchange={(key, value) => session.setParam(key, value)}
           picking={session.picking}
-          onpick={(key) =>
-            (session.picking = session.picking === key ? null : key)}
+          onpick={creates
+            ? undefined
+            : (key) => (session.picking = session.picking === key ? null : key)}
         >
           {#snippet colorActions(key: string)}
             {#if op.id === "remove-background" && key === "color"}
@@ -185,7 +186,7 @@
         <button
           class="primary"
           type="button"
-          disabled={count === 0}
+          disabled={!ready}
           onclick={() => session.apply()}
         >
           {applyLabel}

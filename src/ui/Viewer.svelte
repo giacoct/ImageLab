@@ -1,9 +1,10 @@
 <!--
   The live preview, to look at closely: the open tool rendered by the engine
-  on the picked image (on all of them for a merge), with the same operations
-  that applying uses. It fits the stage; zoom with the wheel, a pinch, a
-  double click or the buttons, and drag to move around. The zoom is shown
-  relative to the real image (100% = one image pixel per screen point).
+  on the picked image (on all of them for a merge; on none for a create
+  tool, which makes it), with the same operations that applying uses. It
+  fits the stage; zoom with the wheel, a pinch, a double click or the
+  buttons, and drag to move around. The zoom is shown relative to the real
+  image (100% = one image pixel per screen point).
   Zoomed in further than the preview's pixels go, the part in view is
   rendered again from the full-size image (`renderDetail`), over it.
 
@@ -118,13 +119,19 @@
 
   const op = $derived(session.op);
   const live = $derived(!!op && isLive(op.id) && !gpuFailed);
+  /** A create tool (QR code) shows what it makes, from no image. */
+  const creates = $derived(op?.kind === "create");
   const shown = $derived(
-    op?.kind === "combine"
-      ? session.items
-      : session.selected
-        ? [session.selected]
-        : [],
+    creates
+      ? []
+      : op?.kind === "combine"
+        ? session.items
+        : session.selected
+          ? [session.selected]
+          : [],
   );
+  /** Whether there's something to show. */
+  const present = $derived(creates || shown.length > 0);
   /** Scale (CSS px per image pixel) at which the image fits the stage; never enlarged. */
   const fit = $derived(
     held
@@ -246,7 +253,7 @@
       !live && !session.picking && session.tool && op?.kind !== "final"
         ? $state.snapshot(session.tool)
         : null;
-    if (shown.length === 0) {
+    if (!present) {
       real = null;
       return;
     }
@@ -458,7 +465,7 @@
 >
   <div
     class="picture checker"
-    class:hidden={!real || shown.length === 0}
+    class:hidden={!real || !present || (creates && error)}
     style:width="{size.width}px"
     style:height="{size.height}px"
     style:transform={placement}
@@ -483,7 +490,7 @@
     ></canvas>
   </div>
 
-  {#if op?.id === "margin" && real && shown.length && !session.picking}
+  {#if op?.id === "margin" && real && present && !session.picking}
     <div
       class="overlay"
       style:width="{size.width}px"
@@ -494,14 +501,17 @@
     </div>
   {/if}
 
-  {#if error && shown.length}
+  {#if error && creates}
+    <!-- What's missing or wrong in place of the image (e.g. no text yet). -->
+    <p class="prompt">{error}</p>
+  {:else if error && present}
     <p class="notice error message">{error}</p>
   {/if}
 
   {#if (busy || detailBusy) && real}<span class="busy hint">Updating…</span
     >{/if}
 
-  {#if session.picking && real && shown.length}
+  {#if session.picking && real && present}
     <div class="pick-hint">
       <span>Tap or click the image to pick the color</span>
       <button
@@ -512,7 +522,7 @@
     </div>
   {/if}
 
-  {#if real && shown.length}
+  {#if real && present && !(creates && error)}
     <div class="zoom" role="group" aria-label="Zoom">
       <button
         class="icon quiet"
@@ -607,6 +617,18 @@
     position: absolute;
     right: 1rem;
     top: 1rem;
+  }
+
+  .prompt {
+    font-size: var(--text-lead);
+    inset: 0;
+    margin: auto;
+    max-width: 24rem;
+    padding: 1.5rem;
+    place-content: center;
+    position: absolute;
+    text-align: center;
+    display: grid;
   }
 
   .busy {

@@ -59,13 +59,38 @@ export interface ColorParam extends BaseParam<string> {
   kind: "color";
 }
 
+/** A line of text, or several. */
+export interface TextParam extends BaseParam<string> {
+  kind: "text";
+  multiline: boolean;
+  placeholder?: string;
+}
+
+/** An image the user picks for a setting (a QR code's logo). */
+export interface ImageValue {
+  /** Unique per pick: settings are compared as JSON, where a Blob shows as `{}`. */
+  id: string;
+  name: string;
+  blob: Blob;
+}
+
+export interface ImageParam extends BaseParam<ImageValue | null> {
+  kind: "image";
+}
+
 /** A value edited by a custom editor (e.g. the crop box), never by the generated form. */
 export interface CustomParam<T> extends BaseParam<T> {
   kind: "custom";
 }
 
 export type Param =
-  NumberParam | ChoiceParam | BooleanParam | ColorParam | CustomParam<unknown>;
+  | NumberParam
+  | ChoiceParam
+  | BooleanParam
+  | ColorParam
+  | TextParam
+  | ImageParam
+  | CustomParam<unknown>;
 
 export type Schema = Readonly<Record<string, Param>>;
 
@@ -110,6 +135,16 @@ export const p = {
 
   color(options: Common<string>): ColorParam {
     return { kind: "color", ...options };
+  },
+
+  text(
+    options: Common<string> & { multiline?: boolean; placeholder?: string },
+  ): TextParam {
+    return { kind: "text", multiline: false, ...options };
+  },
+
+  image(options: Omit<Common<ImageValue | null>, "default">): ImageParam {
+    return { kind: "image", default: null, ...options };
   },
 
   custom<T>(options: Common<T>): CustomParam<T> {

@@ -7,6 +7,7 @@ import { margin } from "./margin";
 import { merge } from "./merge";
 import { ocr } from "./ocr";
 import type { Op } from "./op";
+import { qr } from "./qr";
 import { removeBackground } from "./remove-background";
 import { scale } from "./scale";
 import { stripMetadata } from "./strip-metadata";
@@ -27,6 +28,7 @@ export const OPS: readonly Op[] = [
   stripMetadata,
   vectorize,
   ocr,
+  qr,
 ];
 
 const BY_ID = new Map(OPS.map((op) => [op.id, op]));

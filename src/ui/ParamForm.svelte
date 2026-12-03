@@ -1,19 +1,24 @@
 <!--
   The form generated from a settings schema: one field per visible setting
   (sliders, number boxes, segmented choices or drop-downs, checkboxes,
-  colors). Custom settings (the crop box) have their own editors. A color
+  colors, text boxes, a picked image). Custom settings (the crop box) have their own editors. A color
   can also be picked from the image, when the form is given `onpick`.
 -->
 <script lang="ts">
+  import ImagePlus from "@lucide/svelte/icons/image-plus";
   import Pipette from "@lucide/svelte/icons/pipette";
+  import X from "@lucide/svelte/icons/x";
   import type { Snippet } from "svelte";
 
+  import { chooseImage } from "../app/picker";
   import {
     textOf,
     type AnyValues,
+    type ImageValue,
     type NumberParam,
     type Schema,
   } from "../core/params";
+  import BlobImage from "./BlobImage.svelte";
   import { ICONS } from "./icons";
 
   let {
@@ -197,6 +202,69 @@
         </div>
         {#if param.hint}<span class="hint">{param.hint}</span>{/if}
       </div>
+    {:else if param.kind === "text"}
+      <div class="field">
+        <label class="field-label" for={id}>{textOf(param.label, values)}</label
+        >
+        {#if param.multiline}
+          <textarea
+            {id}
+            rows="3"
+            spellcheck="false"
+            placeholder={param.placeholder}
+            value={values[key] as string}
+            oninput={(event) => onchange(key, event.currentTarget.value)}
+          ></textarea>
+        {:else}
+          <input
+            {id}
+            autocomplete="off"
+            spellcheck="false"
+            placeholder={param.placeholder}
+            value={values[key] as string}
+            oninput={(event) => onchange(key, event.currentTarget.value)}
+          />
+        {/if}
+        {#if param.hint}<span class="hint">{param.hint}</span>{/if}
+      </div>
+    {:else if param.kind === "image"}
+      {@const label = textOf(param.label, values)}
+      {@const image = values[key] as ImageValue | null}
+      <div class="field">
+        <span class="field-label">{label}</span>
+        {#if image}
+          <div class="row picked">
+            <span class="thumb checker"
+              ><BlobImage blob={image.blob} alt="" /></span
+            >
+            <span class="name">{image.name}</span>
+            <button
+              class="icon quiet"
+              type="button"
+              aria-label="Remove {label.toLowerCase()}"
+              title="Remove"
+              onclick={() => onchange(key, null)}><X size={16} /></button
+            >
+          </div>
+        {:else}
+          <div>
+            <button
+              type="button"
+              onclick={() =>
+                chooseImage((file) =>
+                  onchange(key, {
+                    id: crypto.randomUUID(),
+                    name: file.name,
+                    blob: file,
+                  } satisfies ImageValue),
+                )}
+            >
+              <ImagePlus size={16} /> Add {label.toLowerCase()}
+            </button>
+          </div>
+        {/if}
+        {#if param.hint}<span class="hint">{param.hint}</span>{/if}
+      </div>
     {:else if param.kind === "boolean"}
       <label class="check">
         <input
@@ -236,6 +304,36 @@
   .hex {
     font-family: ui-monospace, monospace;
     width: 7rem;
+  }
+
+  textarea {
+    font: inherit;
+    resize: vertical;
+    width: 100%;
+  }
+
+  .picked {
+    align-items: center;
+  }
+
+  .thumb {
+    border-radius: 6px;
+    flex: none;
+    height: 2.5rem;
+    overflow: hidden;
+    width: 2.5rem;
+  }
+
+  .thumb :global(img) {
+    height: 100%;
+    object-fit: contain;
+    width: 100%;
+  }
+
+  .name {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
 
   .pick[aria-pressed="true"] {

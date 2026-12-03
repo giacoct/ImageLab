@@ -263,16 +263,22 @@ class Session {
   }
 
   /**
-   * Run the open tool on every image (on all together for a merge). The
-   * engine runs as many images at once as it has workers, except slow tools
-   * (OCR), which go one at a time.
+   * Run the open tool on every image (on all together for a merge, once
+   * with none for a create tool). The engine runs as many images at once as
+   * it has workers, except slow tools (OCR), which go one at a time.
    */
   async apply(): Promise<void> {
     const op = this.op;
     const items = this.items;
-    if (!op || !this.tool || this.running || items.length === 0) return;
+    if (!op || !this.tool || this.running) return;
+    if (op.kind !== "create" && items.length === 0) return;
     const action = $state.snapshot(this.tool);
-    const jobs = op.kind === "combine" ? [items] : items.map((item) => [item]);
+    const jobs =
+      op.kind === "create"
+        ? [[]]
+        : op.kind === "combine"
+          ? [items]
+          : items.map((item) => [item]);
     const controller = new AbortController();
     const { signal } = controller;
 
@@ -293,7 +299,12 @@ class Session {
         if (!signal.aborted) this.progress.parts[index] = fraction;
       };
       try {
-        if (op.kind === "final") {
+        if (op.kind === "create") {
+          const result = await engine.run("create", { action }, signal, report);
+          if ("pixels" in result)
+            made[index] = [{ id: uid(), version: result }];
+          else outputs[index] = { id: uid(), output: result };
+        } else if (op.kind === "final") {
           const input = job[0].version;
           const output = await engine.run(
             "finish",
@@ -315,7 +326,11 @@ class Session {
       } catch (error) {
         if (error instanceof Cancelled) return;
         const name =
-          job.length === 1 ? job[0].version.name : `${job.length} images`;
+          job.length === 0
+            ? op.title
+            : job.length === 1
+              ? job[0].version.name
+              : `${job.length} images`;
         failures.push({ name, message: failureOf(error) });
       }
       // After a cancel, the state belongs to whatever came next.

@@ -1,5 +1,6 @@
 <!--
-  Images can be dropped or pasted anywhere, on any page. While files are dragged over the window an overlay says
+  Images can be dropped or pasted anywhere, on any page but a create
+  tool's (QR code), which takes none. While files are dragged over the window an overlay says
   so; dropping adds them. Drags that carry no files (e.g. selected text) are
   ignored.
 -->
@@ -12,10 +13,11 @@
 
   const carriesFiles = (event: DragEvent) =>
     event.dataTransfer?.types.includes("Files") ?? false;
+  const takesImages = () => session.op?.kind !== "create";
 
   function onPaste(event: ClipboardEvent): void {
     const files = [...(event.clipboardData?.files ?? [])];
-    if (files.length === 0) return;
+    if (files.length === 0 || !takesImages()) return;
     event.preventDefault();
     void session.addFiles(files);
   }
@@ -24,7 +26,7 @@
 <svelte:window
   onpaste={onPaste}
   ondragenter={(event) => {
-    if (!carriesFiles(event)) return;
+    if (!carriesFiles(event) || !takesImages()) return;
     depth += 1;
     visible = true;
   }}
@@ -35,15 +37,17 @@
   }}
   ondragover={(event) => {
     if (!carriesFiles(event)) return;
+    // Refused or not, a dropped file mustn't open in place of the app.
     event.preventDefault();
-    if (event.dataTransfer) event.dataTransfer.dropEffect = "copy";
+    if (event.dataTransfer)
+      event.dataTransfer.dropEffect = takesImages() ? "copy" : "none";
   }}
   ondrop={(event) => {
     if (!carriesFiles(event)) return;
     event.preventDefault();
     depth = 0;
     visible = false;
-    if (event.dataTransfer?.files.length)
+    if (takesImages() && event.dataTransfer?.files.length)
       void session.addFiles(event.dataTransfer.files);
   }}
 />

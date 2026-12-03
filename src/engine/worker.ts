@@ -4,6 +4,7 @@
 import {
   apply,
   backgroundOf,
+  create,
   finish,
   open,
   renderDetail,
@@ -41,6 +42,9 @@ async function handle(message: RequestMessage): Promise<void> {
         break;
       case "finish":
         result = await finish(message.args.input, message.args.action, context);
+        break;
+      case "create":
+        result = await create(message.args.action, context);
         break;
       case "save":
         result = await save(message.args.version);

@@ -5,6 +5,7 @@
  * Images are drawn synthetically so the expected pixels are known.
  */
 
+import jsQR from "jsqr";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { initialEncoding, type Encoding } from "../core/encoding";
@@ -29,11 +30,13 @@ import heicUrl from "./fixtures/logo.heic?url";
 import {
   apply,
   backgroundOf,
+  create,
   finish,
   open,
   renderDetail,
   renderPreview,
   save,
+  type Output,
   type Version,
 } from "./pipeline";
 
@@ -513,13 +516,141 @@ describe("pipeline", () => {
     expect(await bw.blob.text()).toContain("<path");
   });
 
-  it("keeps image tools and final tools apart", async () => {
+  it("keeps image tools, final tools and create tools apart", async () => {
     await expect(apply([await file()], action("ocr"), context)).rejects.toThrow(
-      /doesn't make images/,
+      /doesn't take images/,
+    );
+    await expect(apply([await file()], action("qr"), context)).rejects.toThrow(
+      /doesn't take images/,
     );
     await expect(
       finish(await file(), action("scale"), context),
     ).rejects.toThrow(/makes images/);
+    await expect(create(action("scale"), context)).rejects.toThrow(
+      /needs images/,
+    );
+  });
+});
+
+describe("QR code", () => {
+  const link = "https://example.com/imagelab?q=1";
+  /** A logo full of detail: stripes and noise, the worst for a reader. */
+  async function logo() {
+    const canvas = noise();
+    const ctx = context2d(canvas);
+    for (let x = 0; x < 300; x += 20) ctx.fillRect(x, 0, 10, 300);
+    const blob = await pngBlob(canvas);
+    return { id: "logo", name: "logo.png", blob };
+  }
+
+  /** What a reader makes of the image, on white as it'd be printed. */
+  function read(image: CanvasImageSource & { width: number; height: number }) {
+    const canvas = createCanvas(image.width, image.height);
+    const ctx = context2d(canvas);
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(image, 0, 0);
+    const { data, width, height } = readPixels(canvas);
+    return jsQR(data, width, height)?.data ?? null;
+  }
+
+  it("makes a PNG at the size asked, which takes further tools", async () => {
+    const made = await create(action("qr", { text: link, size: 500 }), context);
+    const version = made as Version;
+    expect(version).toMatchObject({
+      name: "qr-code.png",
+      width: 500,
+      height: 500,
+      file: null,
+      exif: null,
+    });
+    const image = (await decode(version.pixels)).image;
+    expect(read(image)).toBe(link);
+    // Sharp: only the two colors, no gray at the edges of the modules.
+    const { data } = readPixels(image);
+    for (let i = 0; i < data.length; i += 4)
+      expect([0, 255]).toContain(data[i]);
+    const [margined] = await apply([version], action("margin"), context);
+    expect((await save(margined)).name).toBe("qr-code-margin.png");
+  });
+
+  it("scans with a large logo, on a transparent background, in colors", async () => {
+    const made = (await create(
+      action("qr", {
+        text: link,
+        logo: await logo(),
+        logoSize: 25,
+        transparent: true,
+        dark: "#1c3d8f",
+      }),
+      context,
+    )) as Version;
+    const image = (await decode(made.pixels)).image;
+    expect(pixel(image, 2, 2)[3]).toBe(0);
+    expect(read(image)).toBe(link);
+  });
+
+  it("writes an SVG, logo included, that scans", async () => {
+    const output = (await create(
+      action("qr", { text: link, format: "svg", logo: await logo() }),
+      context,
+    )) as Output;
+    expect(output.name).toBe("qr-code.svg");
+    expect(output.blob.type).toBe("image/svg+xml");
+    const url = URL.createObjectURL(output.blob);
+    const image = new Image();
+    image.src = url;
+    await image.decode();
+    URL.revokeObjectURL(url);
+    expect([image.width, image.height]).toEqual([1024, 1024]);
+    expect(read(image)).toBe(link);
+  });
+
+  it("says what's wrong instead of making a code that won't scan", async () => {
+    const make = (params: Record<string, unknown>) =>
+      create(action("qr", { text: link, ...params }), context);
+    await expect(make({ text: "" })).rejects.toThrow(/Type the text/);
+    await expect(make({ dark: "#dddddd" })).rejects.toThrow(/darker/);
+    await expect(make({ text: "x".repeat(2000), size: 128 })).rejects.toThrow(
+      /Too small/,
+    );
+    await expect(
+      make({
+        logo: { id: "bad", name: "bad.png", blob: new Blob(["nope"]) },
+      }),
+    ).rejects.toThrow(/Can't read the logo/);
+    await expect(
+      make({ content: "wifi", ssid: "Home", password: "" }),
+    ).rejects.toThrow(/password/);
+  });
+
+  it("previews at the preview's size, and in detail at full size", async () => {
+    const tool = action("qr", { text: link, size: 2000 });
+    const preview = await renderPreview(
+      { images: [], action: tool, maxSide: 400 },
+      context.asset,
+    );
+    expect(preview.scale).toBeCloseTo(0.2);
+    expect([preview.image.width, preview.image.height]).toEqual([400, 400]);
+    expect(read(preview.image)).toBe(link);
+    const detail = await renderDetail(
+      {
+        images: [],
+        action: tool,
+        region: { x: 0, y: 0, width: 0.5, height: 0.5 },
+        density: 1,
+      },
+      context.asset,
+    );
+    expect(detail.density).toBe(1);
+    expect(detail.image.width).toBe(1000);
+  });
+
+  it("is made in the engine worker", async () => {
+    const made = await engine.run("create", {
+      action: action("qr", { content: "wifi", ssid: "Home", password: "pw" }),
+    });
+    expect("pixels" in made && made.width).toBe(1024);
   });
 });
 

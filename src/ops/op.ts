@@ -1,7 +1,8 @@
 /**
  * The operation contract: every tool is one operation. Applying a tool runs
- * its operation, with the chosen settings, on all the loaded images; the
- * results can be saved or taken further by another tool. An operation
+ * its operation, with the chosen settings, on all the loaded images (or, for
+ * a tool that makes an image from nothing, once); the results can be saved
+ * or taken further by another tool. An operation
  * declares its settings schema once (the UI generates its form from it) and
  * a `run` that the engine calls on full-size images (applying) and on
  * downscaled copies (live preview), the same code for both. The one
@@ -40,7 +41,10 @@ interface Base<S extends Schema> {
   title: string;
   /** One line shown under the tool's title. */
   description: string;
-  /** Added to output file names, e.g. `photo-scaled.jpg`. */
+  /**
+   * Added to output file names, e.g. `photo-scaled.jpg`; the whole name of
+   * what a create tool makes (`qr-code.png`).
+   */
   suffix: string;
   params: S;
   /**
@@ -91,7 +95,21 @@ export interface FinalOp<S extends Schema = Schema> extends Base<S> {
   run(image: Img, values: Values<S>, context: RunContext): Promise<Blob>;
 }
 
-export type Op = MapOp | FileOp | CombineOp | FinalOp;
+/**
+ * Makes an image from its settings alone, with no images in (QR code). The
+ * preview shows the image, and so does the result, unless `vector` gives a
+ * file for the settings: then that's the result, saved as it is (an SVG),
+ * like a final tool's.
+ */
+export interface CreateOp<S extends Schema = Schema> extends Base<S> {
+  kind: "create";
+  /** The size of the image `run` makes at full size. */
+  size(values: Values<S>): { width: number; height: number };
+  run(values: Values<S>, context: RunContext): Img | Promise<Img>;
+  vector?(values: Values<S>, context: RunContext): Promise<Blob | null>;
+}
+
+export type Op = MapOp | FileOp | CombineOp | FinalOp | CreateOp;
 
 /** Typed helpers: the `values` passed to `run` follow the schema. */
 export function mapOp<S extends Schema>(op: MapOp<S>): Op {
@@ -104,5 +122,8 @@ export function combineOp<S extends Schema>(op: CombineOp<S>): Op {
   return op as unknown as Op;
 }
 export function finalOp<S extends Schema>(op: FinalOp<S>): Op {
+  return op as unknown as Op;
+}
+export function createOp<S extends Schema>(op: CreateOp<S>): Op {
   return op as unknown as Op;
 }

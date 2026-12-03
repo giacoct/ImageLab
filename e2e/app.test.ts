@@ -172,6 +172,30 @@ describe("ImageLab", () => {
     await page.context().close();
   });
 
+  it("makes a QR code with no images, and takes it further", async () => {
+    const page = await openApp({ acceptDownloads: true });
+    await openTool(page, "QR code");
+    // No images asked for: a prompt for the text, then the code.
+    await page.getByText("Type the text or link to encode.").waitFor();
+    await page
+      .getByRole("textbox", { name: "Text or link" })
+      .fill("https://example.com");
+    await page.getByRole("button", { name: "Zoom in" }).waitFor();
+    await page.getByRole("button", { name: "Create QR code" }).click();
+    await page.getByRole("heading", { name: "Result", exact: true }).waitFor();
+    const download = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Download qr-code.png" }).click();
+    const bytes = await readFile((await (await download).path())!);
+    expect(bytes.subarray(1, 4).toString("ascii")).toBe("PNG");
+
+    await page.getByRole("button", { name: "Use as input" }).click();
+    await page.getByText("1 image ready").waitFor();
+    await openTool(page, "Add margin");
+    await page.getByRole("button", { name: "Apply to 1 image" }).click();
+    await page.getByRole("heading", { name: "Result", exact: true }).waitFor();
+    await page.context().close();
+  });
+
   it("zoomed in, shows the part in view as sharp as the full-size result", async () => {
     const page = await openApp();
     await openTool(page, "Add margin");

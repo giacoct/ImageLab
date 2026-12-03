@@ -31,6 +31,7 @@ export interface Requests {
   open: { args: { blob: Blob; name: string }; result: Version };
   apply: { args: { inputs: Version[]; action: Action }; result: Version[] };
   finish: { args: { input: Version; action: Action }; result: Output };
+  create: { args: { action: Action }; result: Version | Output };
   save: { args: { version: Version }; result: Saved };
   background: { args: { version: Version }; result: string };
   preview: { args: PreviewRequest; result: PreviewImage };

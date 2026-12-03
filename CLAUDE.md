@@ -10,7 +10,8 @@ npm run check     # prettier --check, svelte-check, all tests: run after every c
 npm run build     # svelte-check + vite build → dist/
 npx vitest run --project unit      # pure tests (src/core), Node, fast
 npx vitest run --project browser   # engine tests (src/engine), headless Chromium
-npx vitest run --project e2e       # the built site in Chromium, as a user would (e2e/)
+npx vitest run --project e2e       # the built site in Chromium, as a user would (e2e/); builds it itself
+npx vitest run src/core/zip.test.ts  # one file
 npm run format    # prettier --write .
 ```
 
@@ -33,5 +34,5 @@ Adding a tool: a file in `src/ops/`, its entry in `ops/index.ts` and `ui/tools.t
 - Always commit, push when told to. "Commit" means: `npm run check` passes commit. "Push" means `git push origin main`, then watch the deploy (`gh run watch`).
 - Conventional commits (`feat:`, `fix:`, `refactor:`, `docs:`, `ci:`, ...), one per coherent change.
 - Feature-oriented: tools are the core of ImageLab, prefer a simple and clean design that is reliable, efficient and pleasant to use.
-- Check UI changes in a real browser, not only with tests.
+- Check UI changes in a real browser (`npm run dev`, then http://localhost:4200), not only with tests.
 - Keep `README.md` and `CLAUDE.md` in step with the code, in the same commit.

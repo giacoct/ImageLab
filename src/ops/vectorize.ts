@@ -13,10 +13,13 @@ const TRACE_SIDE = 1000;
 let tracer: Promise<typeof import("vtracer-wasm")> | undefined;
 
 function loadTracer() {
-  tracer ??= import("vtracer-wasm").then(async (module) => {
-    await module.default({ module_or_path: wasmUrl });
-    return module;
-  });
+  if (!tracer) {
+    tracer = import("vtracer-wasm").then(async (module) => {
+      await module.default({ module_or_path: wasmUrl });
+      return module;
+    });
+    tracer.catch(() => (tracer = undefined)); // let a later run retry
+  }
   return tracer;
 }
 

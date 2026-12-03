@@ -71,9 +71,12 @@ interface LibHeif {
 let libheif: Promise<LibHeif> | undefined;
 
 function loadLibheif(): Promise<LibHeif> {
-  libheif ??= import("libheif-js/libheif-wasm/libheif-bundle.mjs").then(
-    async (module) => (await module.default()) as LibHeif,
-  );
+  if (!libheif) {
+    libheif = import("libheif-js/libheif-wasm/libheif-bundle.mjs").then(
+      async (module) => (await module.default()) as LibHeif,
+    );
+    libheif.catch(() => (libheif = undefined)); // let a later file retry
+  }
   return libheif;
 }
 

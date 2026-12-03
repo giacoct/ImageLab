@@ -135,3 +135,32 @@ describe("qrSvg", () => {
     );
   });
 });
+
+describe("qrSvg with gradients", () => {
+  it("defines each gradient once, in the code's modules", () => {
+    const gradient = {
+      kind: "radial",
+      from: "#000000",
+      to: "#3b5bdb",
+    } as const;
+    const drawn = layers(code, square, {
+      body: gradient,
+      frame: gradient,
+      ball: "#112233",
+    });
+    const svg = qrSvg(code, drawn, {
+      side: 256,
+      quiet: false,
+      light: "#ffffff",
+      logo: null,
+    });
+    const half = code.size / 2;
+    expect(svg.match(/<radialGradient /g)).toHaveLength(1);
+    expect(svg).toContain(
+      `<radialGradient id="qr-gradient-0" gradientUnits="userSpaceOnUse" cx="${half}" cy="${half}"`,
+    );
+    expect(svg).toContain('<stop offset="1" stop-color="#3b5bdb"/>');
+    expect(svg.match(/fill="url\(#qr-gradient-0\)"/g)).toHaveLength(2);
+    expect(svg).toContain('<path fill="#112233"');
+  });
+});

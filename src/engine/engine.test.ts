@@ -720,11 +720,48 @@ describe("QR code", () => {
     }
   });
 
+  it("scans in gradients, and with eyes in their own colors", async () => {
+    const colors = [
+      { fill: "linear", dark: "#1c3d8f", darkEnd: "#a61e4d" },
+      { fill: "radial", dark: "#000000", darkEnd: "#2b8a3e", body: "dots" },
+      {
+        eyeColors: true,
+        frameColor: "#a61e4d",
+        ballColor: "#1c3d8f",
+        frame: "circle",
+      },
+    ];
+    for (const params of colors) {
+      const made = (await create(
+        action("qr", { text: link, size: 600, ...params }),
+        context,
+      )) as Version;
+      const image = (await decode(made.pixels)).image;
+      expect(await zxingRead(image), JSON.stringify(params)).toBe(link);
+    }
+    // The gradient runs from the top left corner to the bottom right one.
+    const made = (await create(
+      action("qr", { text: link, size: 600, ...colors[0] }),
+      context,
+    )) as Version;
+    const image = (await decode(made.pixels)).image;
+    const start = pixel(image, 70, 70);
+    const end = pixel(image, 530, 530);
+    expect(start[2]).toBeGreaterThan(start[0]);
+    expect(end[0]).toBeGreaterThan(end[2]);
+  });
+
   it("says what's wrong instead of making a code that won't scan", async () => {
     const make = (params: Record<string, unknown>) =>
       create(action("qr", { text: link, ...params }), context);
     await expect(make({ text: "" })).rejects.toThrow(/Type the text/);
     await expect(make({ dark: "#dddddd" })).rejects.toThrow(/darker/);
+    await expect(make({ fill: "linear", darkEnd: "#eeeeee" })).rejects.toThrow(
+      /end color must be much darker/,
+    );
+    await expect(
+      make({ eyeColors: true, ballColor: "#ffeeee" }),
+    ).rejects.toThrow(/eye ball color/);
     await expect(make({ text: "x".repeat(2000), size: 128 })).rejects.toThrow(
       /Too small/,
     );

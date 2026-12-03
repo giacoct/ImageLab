@@ -227,10 +227,10 @@ function luminance(hex: string): number {
  * Readers look for dark modules on a light ground, clearly apart: the dark
  * color must be darker, by a contrast ratio of 3 at least (WCAG's measure).
  */
-export function checkColors(dark: string, light: string): void {
+export function checkColors(dark: string, light: string, what = "color"): void {
   const [d, l] = [luminance(dark), luminance(light)];
   if ((l + 0.05) / (d + 0.05) < 3)
     throw new Error(
-      "The dark color must be much darker than the light one, or the code may not scan.",
+      `The ${what} must be much darker than the background, or the code may not scan.`,
     );
 }

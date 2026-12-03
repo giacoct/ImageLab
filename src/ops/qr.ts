@@ -21,8 +21,10 @@ import {
   FRAME_SHAPES,
   layers,
   qrSvg,
+  gradientGeometry,
   shapePicture,
   type Layer,
+  type Paint,
 } from "../core/qr-draw";
 import {
   context2d,
@@ -81,9 +83,36 @@ const params = {
     when: (values) => values.content === "wifi",
     section: "Content",
   }),
-  dark: p.color({ label: "Dark color", default: "#000000", section: "Colors" }),
+  fill: p.choice({
+    label: "Fill",
+    default: "solid",
+    options: [
+      { value: "solid", label: "One color" },
+      { value: "linear", label: "Linear" },
+      { value: "radial", label: "Radial" },
+    ],
+    hint: "Linear runs from the top left corner to the bottom right one, radial from the middle out.",
+    section: "Colors",
+  }),
+  dark: p.color({
+    label: (values) =>
+      values.fill === "linear"
+        ? "Start color"
+        : values.fill === "radial"
+          ? "Middle color"
+          : "Color",
+    default: "#000000",
+    section: "Colors",
+  }),
+  darkEnd: p.color({
+    label: (values) =>
+      values.fill === "radial" ? "Corner color" : "End color",
+    default: "#3b5bdb",
+    when: (values) => values.fill !== "solid",
+    section: "Colors",
+  }),
   light: p.color({
-    label: "Light color",
+    label: "Background color",
     default: "#ffffff",
     when: (values) => !values.transparent,
     section: "Colors",
@@ -91,6 +120,23 @@ const params = {
   transparent: p.boolean({
     label: "Transparent background",
     default: false,
+    section: "Colors",
+  }),
+  eyeColors: p.boolean({
+    label: "Own colors for the eyes",
+    default: false,
+    section: "Colors",
+  }),
+  frameColor: p.color({
+    label: "Eye frame color",
+    default: "#000000",
+    when: (values) => values.eyeColors === true,
+    section: "Colors",
+  }),
+  ballColor: p.color({
+    label: "Eye ball color",
+    default: "#000000",
+    when: (values) => values.eyeColors === true,
     section: "Colors",
   }),
   logo: p.image({
@@ -219,9 +265,15 @@ function logoImage(logo: ImageValue): Promise<Img> {
 async function codeFor(
   values: Values<typeof params>,
 ): Promise<{ code: QrCode; layers: Layer[]; logo: Img | null }> {
-  const light = values.transparent ? null : values.light;
-  // Transparent, it goes on some background: the dark color must suit a white one.
-  checkColors(values.dark, light ?? "#ffffff");
+  // Transparent, it goes on some background: the colors must suit a white one.
+  const light = (values.transparent ? null : values.light) ?? "#ffffff";
+  const gradient = values.fill !== "solid";
+  checkColors(values.dark, light, gradient ? "start color" : "color");
+  if (gradient) checkColors(values.darkEnd, light, "end color");
+  if (values.eyeColors) {
+    checkColors(values.frameColor, light, "eye frame color");
+    checkColors(values.ballColor, light, "eye ball color");
+  }
   const text =
     values.content === "wifi"
       ? wifiText({
@@ -240,8 +292,31 @@ async function codeFor(
     },
   });
   const style = { body: values.body, frame: values.frame, ball: values.ball };
-  const colors = { body: values.dark, frame: values.dark, ball: values.dark };
+  const body: Paint =
+    values.fill === "solid"
+      ? values.dark
+      : { kind: values.fill, from: values.dark, to: values.darkEnd };
+  const colors = values.eyeColors
+    ? { body, frame: values.frameColor, ball: values.ballColor }
+    : { body, frame: body, ball: body };
   return { code, layers: layers(code, style, colors), logo };
+}
+
+/** The paint as the canvas fills with it, in modules (as the paths). */
+function canvasPaint(
+  ctx: OffscreenCanvasRenderingContext2D,
+  paint: Paint,
+  size: number,
+): string | CanvasGradient {
+  if (typeof paint === "string") return paint;
+  const at = gradientGeometry(paint.kind, size);
+  const gradient =
+    "r" in at
+      ? ctx.createRadialGradient(at.cx, at.cy, 0, at.cx, at.cy, at.r)
+      : ctx.createLinearGradient(at.x1, at.y1, at.x2, at.y2);
+  gradient.addColorStop(0, paint.from);
+  gradient.addColorStop(1, paint.to);
+  return gradient;
 }
 
 /** `image` as a PNG `data:` URL, at most `side` pixels on its longer side. */
@@ -292,7 +367,7 @@ export const qr = createOp({
       offset * scale,
     );
     for (const layer of layers) {
-      ctx.fillStyle = layer.fill;
+      ctx.fillStyle = canvasPaint(ctx, layer.fill, code.size);
       ctx.fill(new Path2D(layer.d));
     }
     if (logo && code.logo) {

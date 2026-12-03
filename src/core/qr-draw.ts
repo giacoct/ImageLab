@@ -41,16 +41,44 @@ export interface Style {
   ball: BallShape;
 }
 
+/**
+ * A gradient across the whole code: from its top left corner to its bottom
+ * right one, or from its middle out to its corners.
+ */
+export interface Gradient {
+  kind: "linear" | "radial";
+  from: string;
+  to: string;
+}
+
+/** What a layer is filled with: a `#rrggbb` color or a gradient. */
+export type Paint = string | Gradient;
+
 export interface Colors {
-  body: string;
-  frame: string;
-  ball: string;
+  body: Paint;
+  frame: Paint;
+  ball: Paint;
 }
 
 /** A filled path, in modules. */
 export interface Layer {
   d: string;
-  fill: string;
+  fill: Paint;
+}
+
+/**
+ * Where a gradient runs, in modules, in a code of `size` modules: between
+ * two points (linear), or from a center out to a radius (radial).
+ */
+export function gradientGeometry(
+  kind: Gradient["kind"],
+  size: number,
+):
+  | { x1: number; y1: number; x2: number; y2: number }
+  | { cx: number; cy: number; r: number } {
+  return kind === "linear"
+    ? { x1: 0, y1: 0, x2: size, y2: size }
+    : { cx: size / 2, cy: size / 2, r: size / Math.SQRT2 };
 }
 
 /** Corner radii, clockwise from the top left one. */
@@ -343,9 +371,37 @@ export function qrSvg(
     parts.push(
       `<rect width="${total}" height="${total}" fill="${options.light}"/>`,
     );
+  // One definition per gradient, in the code's modules (as the paths).
+  const gradients: Gradient[] = [];
+  const fill = (paint: Paint) => {
+    if (typeof paint === "string") return paint;
+    let index = gradients.indexOf(paint);
+    if (index < 0) index = gradients.push(paint) - 1;
+    return `url(#qr-gradient-${index})`;
+  };
+  const paths = layers
+    .filter((layer) => layer.d)
+    .map((layer) => `<path fill="${fill(layer.fill)}" d="${layer.d}"/>`);
   parts.push(`<g transform="translate(${margin} ${margin})">`);
-  for (const layer of layers)
-    if (layer.d) parts.push(`<path fill="${layer.fill}" d="${layer.d}"/>`);
+  if (gradients.length) {
+    parts.push("<defs>");
+    gradients.forEach((gradient, index) => {
+      const tag =
+        gradient.kind === "linear" ? "linearGradient" : "radialGradient";
+      const geometry = Object.entries(
+        gradientGeometry(gradient.kind, code.size),
+      )
+        .map(([key, value]) => ` ${key}="${n(value)}"`)
+        .join("");
+      parts.push(
+        `<${tag} id="qr-gradient-${index}" gradientUnits="userSpaceOnUse"${geometry}>` +
+          `<stop offset="0" stop-color="${gradient.from}"/>` +
+          `<stop offset="1" stop-color="${gradient.to}"/></${tag}>`,
+      );
+    });
+    parts.push("</defs>");
+  }
+  parts.push(...paths);
   if (options.logo && code.logo) {
     const { x, y, width, height } = code.logo;
     parts.push(

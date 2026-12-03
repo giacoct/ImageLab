@@ -151,7 +151,7 @@ async function enlargeWith(
       const output = (await result.getData()) as Float32Array;
       result.dispose();
 
-      // Crop the padding off, back to 8-bit RGBA.
+      // Crop the padding off, back to 8-bit RGBA (which rounds and clamps).
       const cw = (Math.min(x0 + TILE, width) - x0) * FACTOR;
       const ch = (Math.min(y0 + TILE, height) - y0) * FACTOR;
       const offset = PAD * FACTOR;
@@ -160,9 +160,9 @@ async function enlargeWith(
         for (let x = 0; x < cw; x++) {
           const s = (offset + y) * ow + offset + x;
           const d = (y * cw + x) * 4;
-          tile.data[d] = output[s] * 255 + 0.5;
-          tile.data[d + 1] = output[outPlane + s] * 255 + 0.5;
-          tile.data[d + 2] = output[2 * outPlane + s] * 255 + 0.5;
+          tile.data[d] = output[s] * 255;
+          tile.data[d + 1] = output[outPlane + s] * 255;
+          tile.data[d + 2] = output[2 * outPlane + s] * 255;
           tile.data[d + 3] = 255;
         }
       }

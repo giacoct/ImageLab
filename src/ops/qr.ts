@@ -1,26 +1,33 @@
 /**
  * QR code: made from a text, a link or a Wi-Fi network, with no image in,
- * as a PNG (which can go on to other tools) or an SVG. A logo can go in the
- * middle. The code itself is worked out in `core/qr.ts`, which also keeps
- * it scannable; this draws it.
+ * as a PNG (which can go on to other tools) or an SVG. Its modules and
+ * eyes can take other shapes, and a logo can go in the middle. The code
+ * itself is worked out in `core/qr.ts`, which also keeps it scannable, and
+ * drawn as in `core/qr-draw.ts`, the same for both formats.
  */
 
 import { p, type ImageValue, type Values } from "../core/params";
 import {
   checkColors,
   MAX_LOGO,
-  modulePixels,
   placement,
   qrCode,
-  qrSvg,
   wifiText,
   type QrCode,
 } from "../core/qr";
 import {
+  BALL_SHAPES,
+  BODY_SHAPES,
+  FRAME_SHAPES,
+  layers,
+  qrSvg,
+  shapePicture,
+  type Layer,
+} from "../core/qr-draw";
+import {
   context2d,
   createCanvas,
   downscaled,
-  fromPixels,
   type Img,
 } from "../engine/canvas";
 import { decode } from "../engine/decode";
@@ -100,6 +107,56 @@ const params = {
     when: (values) => values.logo !== null,
     section: "Logo",
   }),
+  body: p.choice({
+    label: "Body",
+    default: "square",
+    options: BODY_SHAPES.map((value) => ({
+      value,
+      label: {
+        square: "Squares",
+        rounded: "Rounded",
+        dots: "Dots",
+        lines: "Lines",
+        diamonds: "Diamonds",
+        small: "Small squares",
+      }[value],
+      picture: shapePicture("body", value),
+    })),
+    display: "icons",
+    section: "Design",
+  }),
+  frame: p.choice({
+    label: "Eye frames",
+    default: "square",
+    options: FRAME_SHAPES.map((value) => ({
+      value,
+      label: {
+        square: "Square",
+        rounded: "Rounded",
+        circle: "Circle",
+        leaf: "Leaf",
+      }[value],
+      picture: shapePicture("frame", value),
+    })),
+    display: "icons",
+    section: "Design",
+  }),
+  ball: p.choice({
+    label: "Eye balls",
+    default: "square",
+    options: BALL_SHAPES.map((value) => ({
+      value,
+      label: {
+        square: "Square",
+        rounded: "Rounded",
+        circle: "Circle",
+        leaf: "Leaf",
+      }[value],
+      picture: shapePicture("ball", value),
+    })),
+    display: "icons",
+    section: "Design",
+  }),
   correction: p.choice({
     label: "Error correction",
     default: "M",
@@ -158,10 +215,10 @@ function logoImage(logo: ImageValue): Promise<Img> {
   return logoCache.image;
 }
 
-/** The code the settings ask for, and the logo's image if there's one. */
+/** The code the settings ask for, its layers, and the logo's image if there's one. */
 async function codeFor(
   values: Values<typeof params>,
-): Promise<{ code: QrCode; logo: Img | null }> {
+): Promise<{ code: QrCode; layers: Layer[]; logo: Img | null }> {
   const light = values.transparent ? null : values.light;
   // Transparent, it goes on some background: the dark color must suit a white one.
   checkColors(values.dark, light ?? "#ffffff");
@@ -182,7 +239,9 @@ async function codeFor(
       share: values.logoSize / 100,
     },
   });
-  return { code, logo };
+  const style = { body: values.body, frame: values.frame, ball: values.ball };
+  const colors = { body: values.dark, frame: values.dark, ball: values.dark };
+  return { code, layers: layers(code, style, colors), logo };
 }
 
 /** `image` as a PNG `data:` URL, at most `side` pixels on its longer side. */
@@ -212,7 +271,7 @@ export const qr = createOp({
   size: ({ size }) => ({ width: size, height: size }),
 
   async run(values, context) {
-    const { code, logo } = await codeFor(values);
+    const { code, layers, logo } = await codeFor(values);
     const side = values.size;
     const { module, offset } = placement(code.size, side, values.quiet);
     const light = values.transparent ? null : values.light;
@@ -223,43 +282,33 @@ export const qr = createOp({
       ctx.fillStyle = light;
       ctx.fillRect(0, 0, canvas.width, canvas.height);
     }
-    // One pixel per module, enlarged without smoothing: sharp edges.
-    const grid = fromPixels(
-      modulePixels(code, values.dark, light),
-      code.size,
-      code.size,
+    // In modules from here: a whole number of pixels each, so square ones are sharp.
+    ctx.setTransform(
+      module * scale,
+      0,
+      0,
+      module * scale,
+      offset * scale,
+      offset * scale,
     );
-    const at = (modules: number) => (offset + modules * module) * scale;
-    ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(
-      grid,
-      at(0),
-      at(0),
-      at(code.size) - at(0),
-      at(code.size) - at(0),
-    );
+    for (const layer of layers) {
+      ctx.fillStyle = layer.fill;
+      ctx.fill(new Path2D(layer.d));
+    }
     if (logo && code.logo) {
       const box = code.logo;
-      ctx.imageSmoothingEnabled = true;
-      ctx.drawImage(
-        logo,
-        at(box.x),
-        at(box.y),
-        box.width * module * scale,
-        box.height * module * scale,
-      );
+      ctx.drawImage(logo, box.x, box.y, box.width, box.height);
     }
     return canvas;
   },
 
   async vector(values) {
     if (values.format !== "svg") return null;
-    const { code, logo } = await codeFor(values);
+    const { code, layers, logo } = await codeFor(values);
     placement(code.size, values.size, values.quiet); // too small?
-    const svg = qrSvg(code, {
+    const svg = qrSvg(code, layers, {
       side: values.size,
       quiet: values.quiet,
-      dark: values.dark,
       light: values.transparent ? null : values.light,
       // Sharp enough for the largest size the code is printed at.
       logo: logo && (await dataUrl(logo, 1024)),

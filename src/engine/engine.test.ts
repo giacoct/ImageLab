@@ -7,12 +7,22 @@
 
 import jsQR from "jsqr";
 import { beforeEach, describe, expect, it } from "vitest";
+import { prepareZXingModule, readBarcodes } from "zxing-wasm/reader";
+import zxingWasm from "zxing-wasm/reader/zxing_reader.wasm?url";
 
 import { initialEncoding, type Encoding } from "../core/encoding";
 import { embedMetadata } from "../core/embed";
 import type { ImageFormat } from "../core/files";
 import { profileOf, readMetadata } from "../core/metadata";
 import { defaults } from "../core/params";
+import { qrCode } from "../core/qr";
+import {
+  BALL_SHAPES,
+  BODY_SHAPES,
+  FRAME_SHAPES,
+  eyes,
+  layers,
+} from "../core/qr-draw";
 import { getOp } from "../ops";
 import type { Action, RunContext } from "../ops/op";
 import { cropForImage } from "../ops/transform";
@@ -570,6 +580,33 @@ describe("QR code", () => {
     return jsQR(data, width, height)?.data ?? null;
   }
 
+  /**
+   * What ZXing (the reader behind many phone apps, stricter than jsQR about
+   * some things and more forgiving about others) makes of the image.
+   */
+  async function zxingRead(
+    image: CanvasImageSource & { width: number; height: number },
+  ): Promise<string | null> {
+    prepareZXingModule({
+      overrides: { locateFile: () => zxingWasm },
+    });
+    const canvas = createCanvas(image.width, image.height);
+    const ctx = context2d(canvas);
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(image, 0, 0);
+    const [found] = await readBarcodes(
+      ctx.getImageData(0, 0, canvas.width, canvas.height),
+      {
+        formats: ["QRCode"],
+        tryHarder: false,
+        tryRotate: false,
+        tryInvert: false,
+      },
+    );
+    return found?.text ?? null;
+  }
+
   it("makes a PNG at the size asked, which takes further tools", async () => {
     const made = await create(action("qr", { text: link, size: 500 }), context);
     const version = made as Version;
@@ -620,6 +657,67 @@ describe("QR code", () => {
     URL.revokeObjectURL(url);
     expect([image.width, image.height]).toEqual([1024, 1024]);
     expect(read(image)).toBe(link);
+  });
+
+  it("writes an SVG in the shapes chosen, that scans", async () => {
+    const output = (await create(
+      action("qr", {
+        text: link,
+        format: "svg",
+        body: "rounded",
+        frame: "leaf",
+        ball: "circle",
+      }),
+      context,
+    )) as Output;
+    const svg = await output.blob.text();
+    expect(svg).toContain(" 0 0 1 "); // the arcs of the rounded corners
+    const image = new Image();
+    image.src = URL.createObjectURL(output.blob);
+    await image.decode();
+    URL.revokeObjectURL(image.src);
+    expect(await zxingRead(image)).toBe(link);
+  });
+
+  it("scans in every combination of shapes, short and long", async () => {
+    const long = `${link}&${"data-".repeat(60)}`;
+    for (const body of BODY_SHAPES)
+      for (const frame of FRAME_SHAPES)
+        for (const ball of BALL_SHAPES)
+          for (const text of [link, long]) {
+            const made = (await create(
+              action("qr", { text, size: 600, body, frame, ball }),
+              context,
+            )) as Version;
+            const image = (await decode(made.pixels)).image;
+            expect
+              .soft(await zxingRead(image), `${body} ${frame} ${ball}`)
+              .toBe(text);
+          }
+  });
+
+  it("covers the center of every dark module, and only those, in every body shape", () => {
+    const code = qrCode(link, { correction: "M", logo: null });
+    const corners = eyes(code.size);
+    const ctx = context2d(createCanvas(1, 1));
+    for (const body of BODY_SHAPES) {
+      const [drawn] = layers(
+        code,
+        { body, frame: "square", ball: "square" },
+        { body: "#000000", frame: "#000000", ball: "#000000" },
+      );
+      const path = new Path2D(drawn.d);
+      code.dark.forEach((row, y) =>
+        row.forEach((dark, x) => {
+          const inEye = corners.some(
+            (eye) => x >= eye.x && x < eye.x + 7 && y >= eye.y && y < eye.y + 7,
+          );
+          expect(ctx.isPointInPath(path, x + 0.5, y + 0.5), body).toBe(
+            dark && !inEye,
+          );
+        }),
+      );
+    }
   });
 
   it("says what's wrong instead of making a code that won't scan", async () => {

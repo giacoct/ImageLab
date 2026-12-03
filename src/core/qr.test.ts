@@ -5,10 +5,8 @@ import { describe, expect, it } from "vitest";
 import {
   checkColors,
   MAX_LOGO,
-  modulePixels,
   placement,
   qrCode,
-  qrSvg,
   QUIET,
   wifiText,
   type QrCode,
@@ -19,17 +17,13 @@ import {
 function read(code: QrCode): string | null {
   const module = 3;
   const side = (code.size + 2 * QUIET) * module;
-  const grid = modulePixels(code, "#000000", "#ffffff");
   const pixels = new Uint8ClampedArray(side * side * 4).fill(255);
   for (let y = 0; y < side; y++)
     for (let x = 0; x < side; x++) {
       const mx = Math.floor(x / module) - QUIET;
       const my = Math.floor(y / module) - QUIET;
-      if (mx < 0 || my < 0 || mx >= code.size || my >= code.size) continue;
-      pixels.set(
-        grid.subarray((my * code.size + mx) * 4, (my * code.size + mx) * 4 + 4),
-        (y * side + x) * 4,
-      );
+      if (code.dark[my]?.[mx])
+        pixels.fill(0, (y * side + x) * 4, (y * side + x) * 4 + 3);
     }
   return (
     jsQR(pixels, side, side, { inversionAttempts: "dontInvert" })?.data ?? null
@@ -179,36 +173,5 @@ describe("checkColors", () => {
     expect(() => checkColors("#1c3d8f", "#fff8e7")).not.toThrow();
     expect(() => checkColors("#ffffff", "#000000")).toThrow("much darker");
     expect(() => checkColors("#777777", "#999999")).toThrow("much darker");
-  });
-});
-
-describe("qrSvg", () => {
-  it("draws exactly the dark modules, and the logo in its place", () => {
-    const code = qrCode("https://example.com/svg", {
-      correction: "M",
-      logo: { aspect: 1, share: 0.2 },
-    });
-    const svg = qrSvg(code, {
-      side: 512,
-      quiet: true,
-      dark: "#112233",
-      light: null,
-      logo: "data:image/png;base64,AAAA",
-    });
-    expect(svg).toMatch(/^<svg [^>]*width="512" height="512"/);
-    expect(svg).not.toContain("<rect");
-    const total = code.size + 2 * QUIET;
-    expect(svg).toContain(`viewBox="0 0 ${total} ${total}"`);
-    // Paint the path's rectangles back into a grid: the same as the code.
-    const painted = code.dark.map((row) => row.map(() => false));
-    const d = svg.match(/ d="([^"]*)"/)![1];
-    for (const [, x, y, w] of d.matchAll(/M(\d+) (\d+)h(\d+)v1h-\d+z/g))
-      for (let i = 0; i < Number(w); i++)
-        painted[Number(y) - QUIET][Number(x) - QUIET + i] = true;
-    expect(painted).toEqual(code.dark);
-    const logo = code.logo!;
-    expect(svg).toContain(
-      `<image href="data:image/png;base64,AAAA" x="${logo.x + QUIET}" y="${logo.y + QUIET}"`,
-    );
   });
 });

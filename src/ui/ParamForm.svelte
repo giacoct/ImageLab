@@ -159,7 +159,9 @@
               title={param.display === "icons" ? label : undefined}
               onclick={() => onchange(key, option.value)}
             >
-              {#if Icon}<Icon size={18} />{/if}
+              {#if option.picture}
+                <span class="picture">{@html option.picture}</span>
+              {:else if Icon}<Icon size={18} />{/if}
               {#if param.display !== "icons"}{label}{/if}
             </button>
           {/each}
@@ -401,6 +403,16 @@
 
   .section[open] summary {
     margin-bottom: 1rem;
+  }
+
+  .picture {
+    display: flex;
+    height: 1.6rem;
+    width: 1.6rem;
+  }
+
+  .segmented button:has(.picture) {
+    padding-inline: 0.3rem;
   }
 
   .pick[aria-pressed="true"] {

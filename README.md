@@ -71,10 +71,13 @@ Edge, Safari); elsewhere they're worked on in sRGB.
   Italian, saved as text.
 - **QR code**: make one for a link, a text or a Wi-Fi network (phones join
   it when they scan), with no image to start from. Optionally with a logo in
-  the middle; colors, size and error correction can be chosen. Saved as PNG,
-  which can go on to other tools, or SVG for print. It's checked to scan:
-  the colors need enough contrast, and a logo gets the highest error
-  correction and at most a quarter of the code's width.
+  the middle; colors, size and error correction can be chosen, and the
+  shapes of the modules (squares, rounded, dots, lines, diamonds, small
+  squares) and of the three corner eyes. Saved as PNG, which can go on to
+  other tools, or SVG for print. It's checked to scan: the colors need
+  enough contrast, a logo gets the highest error correction and at most a
+  quarter of the code's width, and every combination of shapes is tested
+  with ZXing, the reader behind many phone apps.
 
 Images keep their format unless Convert format changes it. HEIC photos
 can be opened too.

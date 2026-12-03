@@ -43,6 +43,8 @@ export interface ChoiceOption<V extends string = string> {
   label: Text;
   /** A Lucide icon's name (the UI maps it, see `ui/icons.ts`). */
   icon?: Text;
+  /** Or a picture of the choice: an SVG drawn in `currentColor`. */
+  picture?: string;
 }
 
 export interface ChoiceParam<V extends string = string> extends BaseParam<V> {

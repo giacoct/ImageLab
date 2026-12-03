@@ -1,7 +1,7 @@
 /**
  * QR codes: the text a code holds (as typed, or a Wi-Fi network as phones
- * read it), its modules (`uqr`, after ISO/IEC 18004), and how it's drawn,
- * as pixels or as SVG.
+ * read it), its modules (`uqr`, after ISO/IEC 18004), where they go in the
+ * image and which colors they may have. How they look is `qr-draw.ts`.
  *
  * Built to scan. Every module is the same whole number of pixels, with the
  * standard quiet zone around them. A logo takes the middle of the code: the
@@ -63,6 +63,11 @@ export interface QrCode {
   size: number;
   /** `dark[y][x]`, with the modules under the logo cleared. */
   dark: boolean[][];
+  /**
+   * `alignment[y][x]`: whether the module is in one of the alignment
+   * patterns (the small targets readers correct the code's perspective by).
+   */
+  alignment: boolean[][];
   /** The modules cleared for the logo, or null. */
   cleared: Box | null;
   /** Where the logo goes, in the cleared modules: half a module from their edges. */
@@ -98,7 +103,8 @@ export function qrCode(text: string, { correction, logo }: QrOptions): QrCode {
     throw new Error(`Too long for a QR code: shorten the text${lower}.`);
   }
   const { size, data, types } = encoded;
-  if (!logo) return { size, dark: data, cleared: null, logo: null };
+  const alignment = types.map((row) => row.map((type) => type === ALIGNMENT));
+  if (!logo) return { size, dark: data, alignment, cleared: null, logo: null };
 
   const cleared = logoBox(size, types, logo.aspect, logo.share);
   const dark = data.map((row, y) =>
@@ -111,7 +117,13 @@ export function qrCode(text: string, { correction, logo }: QrOptions): QrCode {
     width: box.width - 1,
     height: box.height - 1,
   });
-  return { size, dark, cleared, logo: fitted(inset(cleared), logo.aspect) };
+  return {
+    size,
+    dark,
+    alignment,
+    cleared,
+    logo: fitted(inset(cleared), logo.aspect),
+  };
 }
 
 /**
@@ -195,25 +207,6 @@ export function placement(
   return { module, offset: Math.floor((side - module * size) / 2) };
 }
 
-/**
- * The code's modules as RGBA pixels, one per module (`size` × `size`):
- * the dark color, and the light one or transparent.
- */
-export function modulePixels(
-  code: QrCode,
-  dark: string,
-  light: string | null,
-): Uint8ClampedArray<ArrayBuffer> {
-  const [on, off] = [rgba(dark), light ? rgba(light) : [0, 0, 0, 0]];
-  const pixels = new Uint8ClampedArray(code.size * code.size * 4);
-  code.dark.forEach((row, y) =>
-    row.forEach((isDark, x) =>
-      pixels.set(isDark ? on : off, (y * code.size + x) * 4),
-    ),
-  );
-  return pixels;
-}
-
 function rgba(hex: string): number[] {
   const value = parseInt(hex.slice(1), 16);
   return [value >> 16, (value >> 8) & 255, value & 255, 255];
@@ -240,50 +233,4 @@ export function checkColors(dark: string, light: string): void {
     throw new Error(
       "The dark color must be much darker than the light one, or the code may not scan.",
     );
-}
-
-/**
- * The code as SVG, `side` pixels wide: the dark modules as one path, on a
- * light square unless it's transparent, and the logo (an image's URL, a
- * `data:` one so the file stands alone) in its place.
- */
-export function qrSvg(
-  code: QrCode,
-  options: {
-    side: number;
-    quiet: boolean;
-    dark: string;
-    light: string | null;
-    logo: string | null;
-  },
-): string {
-  const margin = options.quiet ? QUIET : 0;
-  const total = code.size + 2 * margin;
-  // One rectangle per run of dark modules in a row.
-  let path = "";
-  code.dark.forEach((row, y) => {
-    for (let x = 0; x < code.size; x++) {
-      if (!row[x]) continue;
-      let end = x;
-      while (end < code.size && row[end]) end++;
-      path += `M${x + margin} ${y + margin}h${end - x}v1h${x - end}z`;
-      x = end;
-    }
-  });
-  const parts = [
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${options.side}" height="${options.side}" viewBox="0 0 ${total} ${total}" shape-rendering="crispEdges">`,
-  ];
-  if (options.light)
-    parts.push(
-      `<rect width="${total}" height="${total}" fill="${options.light}"/>`,
-    );
-  parts.push(`<path fill="${options.dark}" d="${path}"/>`);
-  if (options.logo && code.logo) {
-    const { x, y, width, height } = code.logo;
-    parts.push(
-      `<image href="${options.logo}" x="${x + margin}" y="${y + margin}" width="${width}" height="${height}" shape-rendering="auto"/>`,
-    );
-  }
-  parts.push("</svg>");
-  return parts.join("");
 }

@@ -60,9 +60,11 @@
     if (op.id === "compress" && params.mode === "target") {
       if (file.bytes > Number(params.targetKb) * 1024)
         return `It can't get that small: ${formatBytes(file.bytes)} at least.`;
-      return file.quality !== null
-        ? `At quality ${file.quality}%: ${formatBytes(file.bytes)}`
-        : `Shrunk to ${Math.round(file.shrink * 100)}% (PNG is lossless): ${formatBytes(file.bytes)}`;
+      if (file.quality !== null)
+        return `At quality ${file.quality}%: ${formatBytes(file.bytes)}`;
+      return file.shrink < 1
+        ? `Shrunk to ${Math.round(file.shrink * 100)}% (PNG is lossless): ${formatBytes(file.bytes)}`
+        : `It fits as it is: ${formatBytes(file.bytes)}`;
     }
     // Next to the file it comes from, when there's one already.
     const from = session.selected?.version.file?.blob.size;

@@ -168,12 +168,19 @@ describe("encode", () => {
   });
 
   it("meets a target size for PNG by lowering the dimensions", async () => {
-    const { blob, width } = await encodeImage(
+    const full = (await encodeImage(noise(), as("image/png"))).blob.size;
+    const smaller = await encodeImage(
       noise(),
-      as("image/png", { targetBytes: 50 * 1024 }),
+      as("image/png", { targetBytes: full / 2 }),
     );
-    expect(blob.size).toBeLessThanOrEqual(50 * 1024);
-    expect(width).toBeLessThan(300);
+    expect(smaller.blob.size).toBeLessThanOrEqual(full / 2);
+    expect(smaller.width).toBeLessThan(300);
+    // Already small enough: kept whole.
+    const fits = await encodeImage(
+      noise(),
+      as("image/png", { targetBytes: full }),
+    );
+    expect(fits.width).toBe(300);
   });
 });
 

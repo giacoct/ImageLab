@@ -94,8 +94,12 @@ class Session {
   private readonly signature = $derived(
     JSON.stringify([this.items.map((item) => item.id), this.tool]),
   );
-  readonly stale = $derived(
-    this.ranWith !== null && this.ranWith !== this.signature,
+  /**
+   * Whether the results are what the images and settings make now: changed
+   * since, they're put away, and Apply is back to make them again.
+   */
+  readonly current = $derived(
+    this.ranWith !== null && this.ranWith === this.signature,
   );
 
   running = $state(false);
@@ -112,6 +116,12 @@ class Session {
   readonly done = $derived(
     this.progress.done +
       Object.values(this.progress.parts).reduce((sum, part) => sum + part, 0),
+  );
+  /** A finished run's results are up: they take the place of Apply. */
+  readonly showing = $derived(
+    !this.running &&
+      this.current &&
+      this.results.length + this.outputs.length > 0,
   );
   saving = $state(false);
   /**

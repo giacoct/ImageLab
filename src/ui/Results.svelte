@@ -3,8 +3,8 @@
   together, to share, or to use as the images for another tool; or, for
   Extract text and Convert to SVG, the text (in full, to read and copy) and
   the SVGs. Share is there where the browser can share files. A card in
-  the tool's color, so the results stand out from the settings; grey once
-  the settings changed since.
+  the tool's color, so the results stand out from the settings; gone once
+  the settings or the images change, until Apply makes them again.
 -->
 <script lang="ts">
   import CircleCheck from "@lucide/svelte/icons/circle-check";
@@ -27,7 +27,9 @@
   import BlobImage from "./BlobImage.svelte";
   import FileName from "./FileName.svelte";
 
-  const count = $derived(session.results.length + session.outputs.length);
+  const count = $derived(
+    session.current ? session.results.length + session.outputs.length : 0,
+  );
   const canShare = canShareFiles();
   let copied = $state<string | null>(null);
 
@@ -92,22 +94,12 @@
 </script>
 
 {#if count}
-  <section
-    class="results"
-    class:stale={session.stale}
-    aria-labelledby="results-title"
-    bind:this={section}
-  >
+  <section class="results" aria-labelledby="results-title" bind:this={section}>
     <div class="head">
       <h2 id="results-title">
         <CircleCheck size={20} />
         {count === 1 ? "Result" : `${count} results`}
       </h2>
-      {#if session.stale}
-        <p class="notice warning">
-          The settings changed since. Apply again to update the results.
-        </p>
-      {/if}
     </div>
 
     {#if session.results.length}
@@ -254,11 +246,6 @@
     background: var(--sheet);
   }
 
-  .results.stale {
-    background: var(--sheet);
-    border-color: var(--line);
-  }
-
   /* A glow in the tool's color as the results come in. */
   @keyframes arrive {
     from {
@@ -283,10 +270,6 @@
     display: flex;
     font-size: var(--text-lead);
     gap: 0.4rem;
-  }
-
-  .stale h2 {
-    color: var(--muted);
   }
 
   ul {

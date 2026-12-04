@@ -2,14 +2,14 @@
   The form generated from a settings schema: one field per visible setting
   (sliders, number boxes, segmented choices or drop-downs, checkboxes,
   colors, text boxes, a picked image), in collapsible sections where the
-  schema gives them. Custom settings (the crop box) have their own editors. A color
+  schema gives them, one open at a time. Custom settings (the crop box) have their own editors. A color
   can also be picked from the image, when the form is given `onpick`.
 -->
 <script lang="ts">
   import ImagePlus from "@lucide/svelte/icons/image-plus";
   import Pipette from "@lucide/svelte/icons/pipette";
   import X from "@lucide/svelte/icons/x";
-  import type { Snippet } from "svelte";
+  import { untrack, type Snippet } from "svelte";
 
   import { chooseImage } from "../app/picker";
   import {
@@ -32,6 +32,7 @@
     picking = null,
     onpick,
     colorActions,
+    collapsed = false,
   }: {
     schema: Schema;
     values: AnyValues;
@@ -44,6 +45,8 @@
     colorActions?: Snippet<[string]>;
     /** Makes input ids unique when several forms are on the page. */
     idPrefix: string;
+    /** Close the open section (when the result comes). */
+    collapsed?: boolean;
   } = $props();
 
   const visible = $derived(
@@ -57,10 +60,18 @@
   const first = $derived(groups.find((group) => group.section)?.section);
 
   /**
-   * Which sections are open, by tool and heading: the first is, until
-   * closed, and the others once opened. Kept while the settings change.
+   * The section that's open, by tool: one at a time (an accordion), the
+   * first until another is opened, none once closed or `collapsed`.
    */
-  let open = $state<Record<string, boolean>>({});
+  let opened = $state<Record<string, string | null>>({});
+  const open = $derived(
+    idPrefix in opened ? opened[idPrefix] : (first ?? null),
+  );
+
+  // Collapsed when the result comes: it's what there is to look at.
+  $effect(() => {
+    if (collapsed) untrack(() => (opened[idPrefix] = null));
+  });
 
   /** Ignore an empty or half-typed box; clamp anything else into range. */
   function setNumber(key: string, param: NumberParam, raw: string): void {
@@ -287,11 +298,14 @@
   {#each groups as group, index (group.section ?? `-${index}`)}
     {#if group.section}
       {@const section = group.section}
-      {@const at = `${idPrefix}/${section}`}
       <details
         class="section"
-        open={open[at] ?? section === first}
-        ontoggle={(event) => (open[at] = event.currentTarget.open)}
+        name="{idPrefix}-sections"
+        open={section === open}
+        ontoggle={(event) => {
+          if (event.currentTarget.open) opened[idPrefix] = section;
+          else if (open === section) opened[idPrefix] = null;
+        }}
       >
         <summary>{section}</summary>
         <div class="fields">
@@ -393,7 +407,6 @@
     height: 0.45rem;
     margin-right: 0.3rem;
     transform: rotate(45deg);
-    transition: transform 0.15s;
     width: 0.45rem;
   }
 
@@ -401,8 +414,31 @@
     transform: rotate(-135deg);
   }
 
-  .section[open] summary {
-    margin-bottom: 1rem;
+  /* The content, sliding open and shut where the browser can size it so. */
+  .section::details-content {
+    contain: layout;
+    interpolate-size: allow-keywords;
+    overflow: clip;
+  }
+
+  .section:not([open])::details-content {
+    block-size: 0;
+  }
+
+  .section > .fields {
+    padding-block: 1rem 0.25rem;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .section summary::after {
+      transition: transform 0.2s;
+    }
+
+    .section::details-content {
+      transition:
+        block-size 0.25s ease-in-out,
+        content-visibility 0.25s allow-discrete;
+    }
   }
 
   .picture {

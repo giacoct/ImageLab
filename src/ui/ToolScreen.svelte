@@ -3,6 +3,8 @@
   the images under it, and the settings, Apply and the results beside it on
   a wide screen, below it on a phone, where the viewer scrolls away with the
   page, leaving the screen to the settings, and Apply stays at the bottom.
+  Once the results are up, they take Apply's place (and the settings'
+  sections close) until a setting or the images change.
   Images are loaded here: without any, the viewer's place invites to drop,
   paste or choose them, and the settings wait greyed out. A create tool (QR
   code) takes none: its settings make the image.
@@ -128,6 +130,7 @@
           values={session.tool.params}
           idPrefix={op.id}
           onchange={(key, value) => session.setParam(key, value)}
+          collapsed={session.showing}
           picking={session.picking}
           onpick={creates
             ? undefined
@@ -162,37 +165,41 @@
       <Results />
     </div>
 
-    <div class="apply">
-      {#if session.running}
-        <div class="progress">
-          {#if session.measured}
-            <progress value={session.done} max={session.progress.total}
-            ></progress>
-            <span class="hint numbers">
-              {session.progress.total > 1
-                ? `${session.progress.done} of ${session.progress.total}`
-                : `${Math.floor(session.done * 100)}%`}
-            </span>
-          {:else}
-            <!-- One image, by a tool that can't tell how far it is. -->
-            <span class="working">
-              <span class="spinner"><LoaderCircle size={20} /></span>
-              Working…
-            </span>
-          {/if}
-          <button type="button" onclick={() => session.cancel()}>Cancel</button>
-        </div>
-      {:else}
-        <button
-          class="primary"
-          type="button"
-          disabled={!ready}
-          onclick={() => session.apply()}
-        >
-          {applyLabel}
-        </button>
-      {/if}
-    </div>
+    {#if !session.showing}
+      <div class="apply">
+        {#if session.running}
+          <div class="progress">
+            {#if session.measured}
+              <progress value={session.done} max={session.progress.total}
+              ></progress>
+              <span class="hint numbers">
+                {session.progress.total > 1
+                  ? `${session.progress.done} of ${session.progress.total}`
+                  : `${Math.floor(session.done * 100)}%`}
+              </span>
+            {:else}
+              <!-- One image, by a tool that can't tell how far it is. -->
+              <span class="working">
+                <span class="spinner"><LoaderCircle size={20} /></span>
+                Working…
+              </span>
+            {/if}
+            <button type="button" onclick={() => session.cancel()}
+              >Cancel</button
+            >
+          </div>
+        {:else}
+          <button
+            class="primary"
+            type="button"
+            disabled={!ready}
+            onclick={() => session.apply()}
+          >
+            {applyLabel}
+          </button>
+        {/if}
+      </div>
+    {/if}
   </aside>
 </div>
 

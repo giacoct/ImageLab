@@ -34,5 +34,6 @@ Adding a tool: a file in `src/ops/`, its entry in `ops/index.ts` and `ui/tools.t
 - Always commit, push when told to. "Commit" means: `npm run check` passes commit. "Push" means `git push origin main`, then watch the deploy (`gh run watch`).
 - Conventional commits (`feat:`, `fix:`, `refactor:`, `docs:`, `ci:`, ...), one per coherent change.
 - Feature-oriented: tools are the core of ImageLab, prefer a simple and clean design that is reliable, efficient and pleasant to use.
+- Security: the built page has a content policy (`CONTENT_POLICY` in `vite.config.ts`, the frame rule in the service worker): only the app's own files, nothing sent elsewhere, no `eval`. The e2e tests fail on any violation; check tools the e2e tests don't cover (Upscale, OCR, AVIF, HEIC, SVG) in a build (`npx vite preview`) when changing what they load. CI installs without install scripts.
 - Check UI changes in a real browser (`npm run dev`, then http://localhost:4200), not only with tests.
 - Keep `README.md` and `CLAUDE.md` in step with the code, in the same commit.

@@ -2,7 +2,7 @@
  * End-to-end: the built site, served as GitHub Pages serves it (`setup.ts`),
  * used in Chromium as a person would: picking a tool and loading images
  * into it, applying tools one after another, renaming and downloading the results, zooming in, on a
- * phone, and offline.
+ * phone, and offline. Nothing may break the page's content policy.
  */
 
 import { readFile } from "node:fs/promises";
@@ -14,7 +14,15 @@ import {
   type BrowserContextOptions,
   type Page,
 } from "playwright";
-import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  inject,
+  it,
+} from "vitest";
 
 const baseUrl = inject("baseUrl");
 let browser: Browser;
@@ -23,6 +31,12 @@ beforeAll(async () => {
   browser = await chromium.launch();
 });
 afterAll(() => browser?.close());
+
+/** What the content policy (vite.config.ts) refused, in the pages opened. */
+const refused: string[] = [];
+afterEach(() => {
+  expect(refused.splice(0)).toEqual([]);
+});
 
 /** Wait until `check` is true; it may throw while the page loads again. */
 async function until(check: () => Promise<boolean>, timeout = 15_000) {
@@ -44,6 +58,10 @@ async function openApp(options: BrowserContextOptions = {}): Promise<Page> {
     ...options,
   });
   const page = await context.newPage();
+  page.on("console", (message) => {
+    if (/Content Security Policy/.test(message.text()))
+      refused.push(message.text());
+  });
   await page.goto(baseUrl);
   await until(() => page.evaluate(() => crossOriginIsolated));
   // The page is loaded again once: wait for it to be ready.
@@ -340,6 +358,16 @@ describe("ImageLab", () => {
     await load(page, [{ name: "photo.png", width: 200, height: 100 }]);
     await page.getByRole("button", { name: "Apply to 1 image" }).click();
     await page.getByRole("heading", { name: "Result", exact: true }).waitFor();
+    await page.context().close();
+  });
+
+  it("can't be shown in another site's frame", async () => {
+    const page = await openApp();
+    const response = await page.reload();
+    expect(response?.fromServiceWorker()).toBe(true);
+    expect(response?.headers()["content-security-policy"]).toBe(
+      "frame-ancestors 'none'",
+    );
     await page.context().close();
   });
 

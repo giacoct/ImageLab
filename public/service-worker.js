@@ -119,10 +119,10 @@ async function page(event) {
   try {
     const response = await fetch(event.request);
     keepCopy(event, PAGE, hashes.get(PAGE), response);
-    return isolated(response);
+    return isolated(response, true);
   } catch (error) {
     const kept = await caches.match(PAGE, { cacheName: KEPT });
-    if (kept) return isolated(kept);
+    if (kept) return isolated(kept, true);
     throw error;
   }
 }
@@ -139,13 +139,18 @@ async function file(event, url) {
   return isolated(response);
 }
 
-/** The response with the headers that isolate the app. */
-function isolated(response) {
+/**
+ * The response with the headers that isolate the app; the page's also keep
+ * it from being shown in another site's frame (to trick clicks out of it),
+ * which its meta content policy can't say.
+ */
+function isolated(response, page = false) {
   // Opaque and error responses can't be rebuilt; the app doesn't make any.
   if (response.type === "opaque" || response.status === 0) return response;
   const headers = new Headers(response.headers);
   headers.set("Cross-Origin-Opener-Policy", "same-origin");
   headers.set("Cross-Origin-Embedder-Policy", "require-corp");
+  if (page) headers.set("Content-Security-Policy", "frame-ancestors 'none'");
   return new Response(response.body, {
     status: response.status,
     statusText: response.statusText,

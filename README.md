@@ -1,7 +1,8 @@
 # ImageLab
 
 Image tools that run entirely in the browser. There is no server and nothing
-is uploaded.
+is uploaded: the page's content policy lets it load only its own files and
+send nothing anywhere, and keeps other sites from showing it in a frame.
 
 Pick a tool on the home page, then drop, paste or choose the images to work
 on (QR code starts from a text instead). Each tool is a page of its own, and the browser's Back button returns to

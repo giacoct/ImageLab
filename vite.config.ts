@@ -16,7 +16,7 @@ const ISOLATION = {
 // and at the root of any other static host.
 export default defineConfig({
   base: "./",
-  plugins: [svelte(), ocrFiles(), offlineFiles()],
+  plugins: [svelte(), ocrFiles(), offlineFiles(), contentPolicy()],
   // Cross-origin isolation, for threads; on GitHub Pages the service worker
   // adds these headers (public/service-worker.js).
   server: { port: 4200, headers: ISOLATION },
@@ -76,6 +76,40 @@ export default defineConfig({
     ],
   },
 });
+
+/**
+ * What the built page may load and run (CSP): only the app's own files, and
+ * nothing sent anywhere; style attributes (Svelte sets them) and the images
+ * the app makes (`blob:`). A meta tag, as GitHub Pages can't send headers;
+ * the workers, which run the WASM, have their own (none). Not on the dev
+ * server, whose live reload connects elsewhere.
+ */
+const CONTENT_POLICY = [
+  "default-src 'self'",
+  "script-src 'self'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' blob: data:",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+].join("; ");
+
+function contentPolicy(): Plugin {
+  return {
+    name: "imagelab:content-policy",
+    apply: "build",
+    transformIndexHtml: () => [
+      {
+        tag: "meta",
+        attrs: {
+          "http-equiv": "Content-Security-Policy",
+          content: CONTENT_POLICY,
+        },
+        injectTo: "head-prepend",
+      },
+    ],
+  };
+}
 
 /**
  * Tesseract's files for OCR, served under `ocr/` straight from node_modules

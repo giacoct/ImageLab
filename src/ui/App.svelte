@@ -18,12 +18,14 @@
 
 <svelte:window
   onkeydown={(event) => {
-    // Escape stops picking a color, or goes back to the tools, unless it's
-    // closing something in a field.
+    // Escape stops picking a color, or a run (its work isn't dropped by
+    // leaving), or goes back to the tools, unless it's closing something in
+    // a field.
     if (event.key !== "Escape" || !session.tool) return;
     if ((event.target as HTMLElement).matches("input, textarea, select"))
       return;
     if (session.picking) session.picking = null;
+    else if (session.running) session.cancel();
     else goHome();
   }}
 />

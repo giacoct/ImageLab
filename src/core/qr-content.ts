@@ -45,8 +45,9 @@ export function emailText({ to, subject, body }: Email): string {
 
 /** A phone number as dialled: digits and +, * and #, without the spaces and dashes typed. */
 function dialled(number: string): string {
+  if (!number.trim()) throw new Error("Type the phone number.");
   const digits = number.replace(/[^\d+*#]/g, "");
-  if (!digits) throw new Error("Type the phone number.");
+  if (!/\d/.test(digits)) throw new Error("The phone number has no digits.");
   return digits;
 }
 
@@ -91,7 +92,9 @@ export function contactText(contact: Contact): string {
   if (contact.phone.trim())
     lines.push(`TEL;TYPE=CELL:${dialled(contact.phone)}`);
   if (contact.email.trim()) lines.push(`EMAIL:${escape(contact.email)}`);
-  if (contact.website.trim()) lines.push(`URL:${escape(contact.website)}`);
+  // A link, not text: written as it is, on one line.
+  const website = contact.website.replace(/[\r\n]/g, "").trim();
+  if (website) lines.push(`URL:${website}`);
   lines.push("END:VCARD");
   return lines.join("\r\n");
 }

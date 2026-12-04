@@ -10,9 +10,12 @@
  * middle of the code with a module of margin around it: the modules it
  * touches are lost to readers, and rebuilt by the error correction. It's
  * never over the patterns a reader finds the code by (finders, timing,
- * format and version information), and with its margin it takes at most
- * `MAX_COVER` of the code's width. The tests decode codes made this way,
- * with the modules under it read wrong.
+ * format and version information). It takes at most `MAX_LOGO` of the
+ * code's width, and with its margin `MAX_COVER` (both before rounding out
+ * to whole modules, which can add up to a module each side). These limits
+ * were found by decoding codes of every length, logos of several shapes,
+ * with every module the logo and its margin touch read wrong; the tests
+ * decode a sample of them that way.
  */
 
 import { encode } from "uqr";
@@ -23,7 +26,7 @@ export const QUIET = 4;
 export const LOGO_MARGIN = 1;
 /** The largest share of the code's width a logo may take. */
 export const MAX_LOGO = 0.25;
-/** The largest share of the code's width the modules a logo touches may take, margin included. */
+/** The largest share of the code's width a logo and its margin may take, before rounding to whole modules. */
 const MAX_COVER = 0.28;
 /**
  * The smallest version a code with a logo gets (33 modules): a short text
@@ -87,7 +90,8 @@ export function qrCode(text: string, { logo }: QrOptions): QrCode {
       );
     try {
       encoded = encodeAt("L");
-    } catch {
+    } catch (error) {
+      if (!(error instanceof RangeError)) throw error;
       throw new Error("Too long for a QR code: shorten the text.");
     }
   }
@@ -106,8 +110,8 @@ const wellFormed = (text: string) =>
 
 /**
  * Where a logo goes: centered, `share` of the code's width along its longer
- * side, smaller if its margin would take more than `MAX_COVER` or reach the
- * patterns readers need.
+ * side, smaller if with its margin it would take more than `MAX_COVER`,
+ * or touch the patterns readers need.
  */
 function logoPlace(
   size: number,

@@ -295,7 +295,7 @@
 {/snippet}
 
 <div class="fields">
-  {#each groups as group, index (group.section ?? `-${index}`)}
+  {#each groups as group, index (`${group.section ?? ""}-${index}`)}
     {#if group.section}
       {@const section = group.section}
       <details

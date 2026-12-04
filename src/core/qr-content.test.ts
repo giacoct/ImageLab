@@ -106,6 +106,22 @@ describe("contactText", () => {
   it("asks for a name", () => {
     expect(() => contactText({ ...empty, phone: "123" })).toThrow("name");
   });
+
+  it("writes the website as a link, not escaped as text", () => {
+    expect(
+      contactText({
+        ...empty,
+        firstName: "Ann",
+        website: " https://example.com/a,b;c\n",
+      }),
+    ).toContain("\r\nURL:https://example.com/a,b;c\r\n");
+  });
+
+  it("says when a phone number has no digits", () => {
+    expect(() =>
+      contactText({ ...empty, firstName: "Ann", phone: "n/a" }),
+    ).toThrow("The phone number has no digits.");
+  });
 });
 
 describe("placeText", () => {

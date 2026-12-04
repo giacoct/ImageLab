@@ -117,9 +117,17 @@ class Session {
     this.progress.done +
       Object.values(this.progress.parts).reduce((sum, part) => sum + part, 0),
   );
-  /** A finished run's results are up: they take the place of Apply. */
+  /**
+   * The last run made every result, none failed and it wasn't cancelled:
+   * nothing is left to apply.
+   */
+  private complete = $state(false);
+  /**
+   * A complete run's results are up: they take the place of Apply. After a
+   * cancel or a failure, Apply stays, to run again.
+   */
   readonly showing = $derived(
-    !this.running &&
+    this.complete &&
       this.current &&
       this.results.length + this.outputs.length > 0,
   );
@@ -365,6 +373,7 @@ class Session {
     if (this.controller === controller) {
       this.controller = null;
       this.running = false;
+      this.complete = failures.length === 0;
     }
   }
 
@@ -375,6 +384,7 @@ class Session {
   }
 
   clearResults(): void {
+    this.complete = false;
     this.results = [];
     this.outputs = [];
     this.ranWith = null;

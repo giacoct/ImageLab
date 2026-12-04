@@ -385,6 +385,7 @@ class Session {
     const items = this.items;
     if (!op || !this.tool || this.running) return;
     if (op.kind !== "create" && items.length === 0) return;
+    if (op.kind === "combine" && items.length < 2) return;
     const action = $state.snapshot(this.tool);
     const jobs =
       op.kind === "create"

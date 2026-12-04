@@ -35,6 +35,8 @@
   const creates = $derived(op.kind === "create");
   /** Images to work on, or none needed. */
   const ready = $derived(creates || count > 0);
+  /** Enough to apply it: a merge takes two images at least. */
+  const enough = $derived(ready && (op.kind !== "combine" || count > 1));
   const look = $derived(TOOL_LOOKS[op.id]);
   /** Compress and Convert format tell what the file will be like. */
   const estimates = $derived(op.id === "compress" || op.id === "convert");
@@ -73,8 +75,11 @@
   const applyLabel = $derived.by(() => {
     if (creates) return `Create ${op.title}`;
     if (count === 0) return "Apply";
-    const images = count === 1 ? "1 image" : `${count} images`;
-    return op.kind === "combine" ? `Merge ${images}` : `Apply to ${images}`;
+    if (op.kind === "combine")
+      return count === 1
+        ? "Add another image to merge"
+        : `Merge ${count} images`;
+    return count === 1 ? "Apply to 1 image" : `Apply to ${count} images`;
   });
 </script>
 
@@ -192,7 +197,7 @@
           <button
             class="primary"
             type="button"
-            disabled={!ready}
+            disabled={!enough}
             onclick={() => session.apply()}
           >
             {applyLabel}

@@ -64,7 +64,8 @@ Edge, Safari); elsewhere they're worked on in sRGB.
   what's cut); in pixels
   or percent, the same on every side or each its own; drag the edges of the
   preview, or type the sizes.
-- **Merge images**: combine all the images into one, stacked or side by side.
+- **Merge images**: combine all the images (two or more) into one, stacked
+  or side by side.
 - **Convert format**: JPEG, PNG, WebP or AVIF.
 - **Compress**: to a chosen quality, showing the file's size, or to fit a
   file size, showing the quality it takes.

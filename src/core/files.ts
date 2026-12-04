@@ -93,17 +93,21 @@ export function savedFormat(sourceType: string): ImageFormat {
   }
 }
 
-/** Number duplicate names before the extension (`a.png`, `a-2.png`), keeping order. */
+/**
+ * Number duplicate names before the extension (`a.png`, `a-2.png`), keeping
+ * order. Case doesn't tell names apart: it doesn't on macOS and Windows.
+ */
 export function uniqueNames(names: readonly string[]): string[] {
-  const seen = new Map<string, number>();
+  const taken = new Set<string>();
   return names.map((name) => {
-    const count = (seen.get(name) ?? 0) + 1;
-    seen.set(name, count);
-    if (count === 1) return name;
     const dot = name.lastIndexOf(".");
-    return dot === -1
-      ? `${name}-${count}`
-      : `${name.slice(0, dot)}-${count}${name.slice(dot)}`;
+    const [stem, extension] =
+      dot === -1 ? [name, ""] : [name.slice(0, dot), name.slice(dot)];
+    let unique = name;
+    for (let count = 2; taken.has(unique.toLowerCase()); count++)
+      unique = `${stem}-${count}${extension}`;
+    taken.add(unique.toLowerCase());
+    return unique;
   });
 }
 

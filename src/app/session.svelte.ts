@@ -49,6 +49,10 @@ export interface Visit {
   home: Item[];
 }
 
+/** `photo.png` named `beach` → `beach.png` (the extension stays). */
+const renamed = (name: string, stem: string) =>
+  stem + name.slice(stemOf(name).length);
+
 let nextId = 0;
 const uid = () => `id${++nextId}`;
 
@@ -497,7 +501,7 @@ class Session {
     if (saved)
       this.saved.set(id, {
         ...saved,
-        name: saved.name.replace(stemOf(saved.name), stem),
+        name: renamed(saved.name, stem),
       });
   }
 
@@ -511,7 +515,7 @@ class Session {
             id,
             output: {
               ...entry.output,
-              name: entry.output.name.replace(stemOf(entry.output.name), stem),
+              name: renamed(entry.output.name, stem),
             },
           }
         : entry,

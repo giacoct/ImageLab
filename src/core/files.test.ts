@@ -78,6 +78,13 @@ describe("files", () => {
       "a-3.png",
       "c",
     ]);
+    // Never a name already given, whatever its case.
+    expect(uniqueNames(["a.png", "a.png", "a-2.png", "A.PNG"])).toEqual([
+      "a.png",
+      "a-2.png",
+      "a-2-2.png",
+      "A-3.PNG",
+    ]);
   });
 });
 

@@ -56,10 +56,10 @@
         </p>
         {#if back}
           <button
-            class="quiet back"
+            class="primary back"
             type="button"
             title="Back to {back.title}, as you left it"
-            style:--tool={TOOL_LOOKS[back.id].color}
+            style:--accent={TOOL_LOOKS[back.id].color}
             onclick={returnToTool}
           >
             <Undo2 size={16} /> Back to {back.title}
@@ -187,10 +187,10 @@
     flex: none;
   }
 
+  /* Solid, in the tool's color: the way back is the likeliest next step. */
   .back {
-    color: var(--tool);
     flex: none;
-    font-weight: 550;
+    min-height: 2.25rem;
   }
 
   /*

@@ -1,24 +1,24 @@
 # Status
 
-_Last updated: 2026-12-03_
+_Last updated: 2026-12-04_
 
 ## Where things stand
 
-- Before 2026-12: all tools built. A pick-tool-first flow (c70c605) and the QR code tool (e7d2821) were added.
-- 2026-12-03: the tool audit is done. Every tool was swept in Chrome with one photo, and all produce correct results. The 8 fixes were pushed (37dedb4..d285cf0), and the deploy passed:
-  - Remove background now detects the background when images are loaded into it.
-  - Canvases past the browser's limits now give a "Too large" error instead of a blank image.
-  - Upscale rounding is fixed.
-  - Tools that enlarge the image are previewed at the result's size (`MapOp.size`).
-  - ws was updated, and `npm audit` is clean.
-  - The HEIC decoder and the SVG tracer retry loading after a failure.
-  - OCR works on the dev server, and its errors now say what went wrong.
-- Tests: 144 unit/browser tests and 8 e2e tests pass.
+- Before 2026-12: all tools built, a pick-tool-first flow and the QR code tool added. 2026-12-03: tool audit done, 8 fixes pushed, deploy passed.
+- 2026-12-04: QR code tool extended to match the user's favourite generator (commits 56213da..80efb1b, **not pushed**):
+  - Content: text/link, Wi-Fi, email, phone number, SMS, contact (vCard), location (Google Maps link).
+  - Colors: one color, linear or radial gradient, own colors for the eyes; every color contrast-checked.
+  - Logo: None / Upload / Gallery (9 Lucide icons, any color, circle or outline margin), drawn over the whole code with a 1-module margin; default and max size 25%.
+  - Design: 6 body shapes, 4 eye frames, 4 eye balls; alignment patterns drawn as small eyes. Error correction is automatic.
+- 2026-12-04: app-wide: settings sections (one open at a time, animated); after a complete run the results replace Apply until a setting changes (Apply stays after a cancel or failure).
+- The user changed Add margin (remove margin by cropping, dimmed preview): 1ae15fd, a5e0fc4.
+- /code-review findings fixed (80efb1b). Tests: 169 unit/browser + e2e pass.
 
 ## Next steps
 
-1. Nothing is pending. Wait for the user's next feature request or bug report.
-2. Optional: test the live site on a phone (Safari) after the audit fixes: Remove background, a very large Scale, OCR. This is waiting on the user.
+1. Push when the user says so (`git push origin main`, then `gh run watch`).
+2. User: scan a few styled codes with a real phone camera (dots + circle eyes + gradient, a gallery icon without circle, an uploaded logo). Waiting on the user.
+3. Optional: test the live site on a phone (Safari): Remove background, a very large Scale, OCR, the section animation. Waiting on the user.
 
 ## Open questions
 
@@ -26,8 +26,16 @@ _Last updated: 2026-12-03_
 
 ## Decision log
 
-| Date       | Decision                                                                                      | By     |
-| ---------- | --------------------------------------------------------------------------------------------- | ------ |
-| 2026-12-03 | Check large canvases by trying them (any side over 4096 px), not by a fixed per-browser limit | Claude |
-| 2026-12-03 | Cap enlarged previews at `PROXY_SIDE` (1600 px), with details at most `DETAIL_PIXELS`         | Claude |
-| 2026-12-03 | Run the audit's checks in the user's Chrome through Claude in Chrome                          | User   |
+| Date       | Decision                                                                                                 | By                              |
+| ---------- | -------------------------------------------------------------------------------------------------------- | ------------------------------- |
+| 2026-12-03 | Check large canvases by trying them (any side over 4096 px), not by a fixed per-browser limit            | Claude                          |
+| 2026-12-03 | Cap enlarged previews at `PROXY_SIDE` (1600 px), with details at most `DETAIL_PIXELS`                    | Claude                          |
+| 2026-12-03 | Run the audit's checks in the user's Chrome through Claude in Chrome                                     | User                            |
+| 2026-12-04 | No dynamic QR (statistics/editing) or file hosting: they need a server                                   | Claude, user agreed             |
+| 2026-12-04 | Gallery of generic icons only, no brand logos                                                            | User                            |
+| 2026-12-04 | ZXing (zxing-wasm, dev dep) is the reference reader for styled codes; diamond eye ball dropped (no scan) | Claude                          |
+| 2026-12-04 | Logo max/default 25% of width (+28% with margin, before rounding): largest passing the worst-case sweep  | Claude                          |
+| 2026-12-04 | Logo margin uses the background color (cut out when transparent), not always white                       | Claude                          |
+| 2026-12-04 | Error correction automatic: M boosted, L for too-long texts, H with a logo                               | User asked, Claude chose levels |
+| 2026-12-04 | Location codes as Google Maps links (geo: doesn't open from every phone camera)                          | Claude                          |
+| 2026-12-04 | Results replace Apply only after a complete run; sections one open at a time                             | User                            |

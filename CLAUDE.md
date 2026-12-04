@@ -19,13 +19,13 @@ npm run format    # prettier --write .
 
 `src/`, each layer importing only from the ones above it (the engine's pipeline also runs the ops):
 
-- `core/`: pure logic (geometry, pixels, params, metadata, EXIF and color profiles, ZIP…), no DOM; unit-tested in Node.
+- `core/`: pure logic (geometry, pixels, params, metadata, EXIF and color profiles, ZIP, QR codes: `qr.ts` modules, `qr-content.ts` texts, `qr-draw.ts` shapes and SVG, `qr-icons.ts`…), no DOM; unit-tested in Node.
 - `engine/`: decoding, encoding and canvas primitives, the worker pipeline (`pipeline.ts`, `worker.ts`), its main-thread client (`client.ts`) and the GPU live preview (`live.ts`); browser-tested.
-- `ops/`: one file per tool, each an `Op` (`op.ts`) with a settings schema and a `run`; a create tool (QR code) makes its image from its settings alone, with no images in. `index.ts` lists them in display order. `models/` holds the upscaler's ONNX model (patched, see `upscale.ts`).
+- `ops/`: one file per tool, each an `Op` (`op.ts`) with a settings schema (a tool with many settings groups them in `section`s, shown one open at a time) and a `run`; a create tool (QR code) makes its image from its settings alone, with no images in. `index.ts` lists them in display order. `models/` holds the upscaler's ONNX model (patched, see `upscale.ts`).
 - `app/`: app state (`session.svelte.ts`), routing (`#/<tool id>`), previews, file picking, downloads, the share sheet (`share.ts`) and the service worker (`service.ts`; `public/service-worker.js` keeps the build's files for offline use, listed by `vite.config.ts`, isolates the app for threads and receives shares).
 - `ui/`: Svelte components; `tools.ts` gives each tool its icon and color, `icons.ts` maps the icon names settings use (`ChoiceOption.icon`) to components.
 
-`e2e/` tests the built site end to end, served as GitHub Pages serves it (`setup.ts`).
+`e2e/` tests the built site end to end, served as GitHub Pages serves it (`setup.ts`). QR codes are scanned in the browser tests with ZXing (`zxing-wasm`, the reference reader: jsQR is stricter than phones about styled eyes).
 
 Adding a tool: a file in `src/ops/`, its entry in `ops/index.ts` and `ui/tools.ts`, a line in `README.md`.
 

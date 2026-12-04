@@ -277,12 +277,12 @@ class Session {
         this.estimate = null;
         return;
       }
-      // A PNG fits a file size by shrinking: how much is in the file.
+      // A PNG fits a file size by shrinking: how much is in the file (its
+      // width is in its header, after the signature and the chunk's start).
       let shrink = 1;
       if (file.quality === null && file.blob.type === "image/png") {
-        const bitmap = await createImageBitmap(file.blob);
-        shrink = bitmap.width / version.width;
-        bitmap.close();
+        const header = await file.blob.slice(16, 20).arrayBuffer();
+        shrink = new DataView(header).getUint32(0) / version.width;
       }
       if (controller.signal.aborted) return;
       this.estimate = {

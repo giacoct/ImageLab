@@ -15,10 +15,10 @@ import { profileOf } from "../core/metadata";
 import { hasTransparency } from "../core/pixels";
 import { largestThatFits } from "../core/search";
 import {
+  downscaled,
   flattened,
   inSrgb,
   readPixels,
-  resized,
   workIn,
   workingSpace,
   type Img,
@@ -195,7 +195,7 @@ function encodeToSize(
         const scaled =
           scale >= 1
             ? image
-            : resized(image, image.width * scale, image.height * scale);
+            : downscaled(image, image.width * scale, image.height * scale);
         const blob = await encodeRaster(scaled, format, 100, exif);
         return {
           blob,

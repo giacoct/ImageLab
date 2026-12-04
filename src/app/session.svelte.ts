@@ -204,8 +204,16 @@ class Session {
       void this.detectBackground();
   }
 
+  /** Remove an image; the one shown stays shown (the next one, if it's this one). */
   remove(id: string): void {
+    const index = this.items.findIndex((item) => item.id === id);
+    if (index === -1) return;
     this.items = this.items.filter((item) => item.id !== id);
+    if (index < this.selectedIndex) this.selectedIndex -= 1;
+    this.selectedIndex = Math.max(
+      0,
+      Math.min(this.selectedIndex, this.items.length - 1),
+    );
   }
 
   /** Remove every image and result. */

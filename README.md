@@ -16,7 +16,9 @@ use them as the input of another tool: crop, then scale, then convert to
 WebP, then compress to 200 KB, without downloading anything in between.
 The images stay loaded when you go back to the tools, ready for the next
 one, and "Back to" returns to the tool you left as you left it: its own
-images, settings and results, without running it again.
+images, settings and results, without running it again (a tool only
+looked at, left with no results or changed settings, isn't one to go back
+to).
 
 Once opened, ImageLab works offline too. The larger parts of some tools
 (Upscale with AI, Extract text, AVIF and HEIC files) are downloaded the

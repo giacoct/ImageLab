@@ -171,6 +171,9 @@ describe("ImageLab", () => {
     // Its results used as input: back to it with its own image.
     await page.getByRole("button", { name: "Use as input" }).click();
     await page.getByText("1 image ready").waitFor();
+    // Another tool only looked at, left as it opened: Scale is still the one.
+    await openTool(page, "Compress");
+    await page.getByRole("button", { name: /Tools/ }).click();
     await page.getByRole("button", { name: "Back to Scale" }).click();
     await result.waitFor();
     await page.getByRole("button", { name: "Show beach.png" }).waitFor();

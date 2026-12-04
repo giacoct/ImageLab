@@ -7,7 +7,8 @@
  * downloaded or used as the images for the next tool (a shortcut for
  * downloading and loading them again, without the loss of saving them in
  * between: see `Version`). Only the tool last left is kept, as it was, to
- * go back to from the home page (`Visit`).
+ * go back to from the home page (`Visit`), when it has something to go back
+ * to: results, or settings the user changed.
  */
 
 import { cleanFileName, isImageFile, stemOf, uniqueNames } from "../core/files";
@@ -93,6 +94,8 @@ class Session {
 
   /** The tool that's open, with its settings. */
   tool = $state<Action | null>(null);
+  /** Whether the user changed the open tool's settings (worth going back to). */
+  private touched = false;
   readonly op = $derived(this.tool ? getOp(this.tool.op) : null);
   /** The color setting being picked from the image in the preview, if any. */
   picking = $state<string | null>(null);
@@ -226,6 +229,7 @@ class Session {
   openTool(opId: string): void {
     this.cancel();
     this.tool = { op: opId, params: defaults(getOp(opId).params) };
+    this.touched = false;
     this.picking = null;
     this.estimating?.abort();
     this.estimate = null;
@@ -301,13 +305,13 @@ class Session {
 
   closeTool(): void {
     this.cancel();
-    // Kept already when its results were used as input; not kept when it
-    // has no images to go back to (left before any were loaded or made).
-    if (this.tool && this.left?.tool !== this.tool)
-      this.left =
-        this.items.length || this.results.length
-          ? this.visit(this.items)
-          : null;
+    // Kept already when its results were used as input. Left as it opened
+    // (no results, settings untouched), it's no more than opening it again:
+    // the tool kept before, if any, stays the one to go back to.
+    const worth =
+      this.touched || this.results.length > 0 || this.outputs.length > 0;
+    if (this.tool && this.left?.tool !== this.tool && worth)
+      this.left = this.visit(this.items);
     this.tool = null;
     this.picking = null;
     this.clearResults();
@@ -339,6 +343,7 @@ class Session {
     this.cancel();
     this.left = null;
     this.tool = visit.tool;
+    this.touched = true;
     this.items = visit.items;
     this.selectedIndex = visit.selectedIndex;
     this.picking = null;
@@ -353,7 +358,9 @@ class Session {
   }
 
   setParam(key: string, value: unknown): void {
-    if (this.tool) this.tool.params[key] = value;
+    if (!this.tool) return;
+    this.tool.params[key] = value;
+    this.touched = true;
   }
 
   /**

@@ -11,12 +11,10 @@ import AlignEndHorizontal from "@lucide/svelte/icons/align-end-horizontal";
 import AlignEndVertical from "@lucide/svelte/icons/align-end-vertical";
 import AlignStartHorizontal from "@lucide/svelte/icons/align-start-horizontal";
 import AlignStartVertical from "@lucide/svelte/icons/align-start-vertical";
-import Ban from "@lucide/svelte/icons/ban";
 import Calendar from "@lucide/svelte/icons/calendar";
 import Columns2 from "@lucide/svelte/icons/columns-2";
 import ContactRound from "@lucide/svelte/icons/contact-round";
 import FileText from "@lucide/svelte/icons/file-text";
-import ImagePlus from "@lucide/svelte/icons/image-plus";
 import Link from "@lucide/svelte/icons/link";
 import Mail from "@lucide/svelte/icons/mail";
 import MapPin from "@lucide/svelte/icons/map-pin";
@@ -34,12 +32,10 @@ export const ICONS: Record<string, Component<{ size?: number }>> = {
   "align-end-vertical": AlignEndVertical,
   "align-start-horizontal": AlignStartHorizontal,
   "align-start-vertical": AlignStartVertical,
-  ban: Ban,
   calendar: Calendar,
   "columns-2": Columns2,
   "contact-round": ContactRound,
   "file-text": FileText,
-  "image-plus": ImagePlus,
   link: Link,
   mail: Mail,
   "map-pin": MapPin,

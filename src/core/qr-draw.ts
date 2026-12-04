@@ -18,7 +18,7 @@
  * frame's hole counterclockwise.
  */
 
-import { QUIET, type QrCode } from "./qr";
+import { LOGO_MARGIN, QUIET, type Box, type QrCode } from "./qr";
 import { QR_ICONS, type QrIcon } from "./qr-icons";
 
 export const BODY_SHAPES = [
@@ -61,22 +61,37 @@ export interface Colors {
   ball: Paint;
 }
 
-/** A filled path, in modules, or an icon's lines. */
-export interface Layer {
+/**
+ * A shape: a path in modules, filled, or drawn as lines (round at the ends
+ * and joins) for an icon, or both.
+ */
+export interface Shape {
   d: string;
-  /** What fills it (or, for an icon, its lines). */
-  fill: Paint;
-  /**
-   * For an icon (`d` in its 24 units, see `qr-icons.ts`): where its top
-   * left corner goes and how many modules a unit is. Drawn as lines.
-   */
-  icon?: { x: number; y: number; scale: number };
+  filled: boolean;
+  /** The lines' width, in the path's units, if it's drawn as lines. */
+  line?: number;
+  /** For a path in other units (an icon's 24): where its origin goes and how many modules a unit is. */
+  at?: { x: number; y: number; scale: number };
 }
 
-/** An icon logo: drawn in the middle as a disc of the body's paint, with the icon in `color`. */
-export interface Badge {
-  icon: QrIcon;
-  color: string;
+/** A shape and what it's painted with. */
+export interface Layer extends Shape {
+  paint: Paint;
+}
+
+/** The logo the drawing makes room for: an image (drawn over it), or an icon it draws. */
+export type Logo =
+  | { kind: "image" }
+  | { kind: "icon"; icon: QrIcon; color: string; circle: boolean };
+
+/** The code drawn, in the order it's painted. */
+export interface Drawing {
+  /** The code: the body (alignment patterns included), the eyes' frames and balls. */
+  code: Layer[];
+  /** Where the logo and its margin go: back to the background over the code (cut out of it, if transparent). */
+  clear: Shape[];
+  /** An icon logo; an image is drawn over everything, in `QrCode.logo`. */
+  logo: Layer[];
 }
 
 /**
@@ -301,14 +316,15 @@ function alignments(code: QrCode): { x: number; y: number }[] {
 
 /**
  * The code drawn in its style: the body, then the frames and balls of the
- * eyes. The alignment patterns are small eyes in the body's color.
+ * eyes (the alignment patterns are small eyes in the body's paint), and
+ * the logo over them, with a margin of `LOGO_MARGIN` around it.
  */
-export function layers(
+export function drawing(
   code: QrCode,
   style: Style,
   colors: Colors,
-  badge: Badge | null = null,
-): Layer[] {
+  logo: Logo | null = null,
+): Drawing {
   const corners = eyes(code.size);
   const inEye = (x: number, y: number) =>
     corners.some(
@@ -316,63 +332,106 @@ export function layers(
     );
   // The top left eye's leaf points down right, at the middle; the others don't.
   const down = (eye: { x: number; y: number }) => eye.x === 0 && eye.y === 0;
-  return [
-    {
-      d:
-        bodyPath(
-          code.size,
-          (x, y) => code.dark[y][x] && !inEye(x, y) && !code.alignment[y][x],
-          style.body,
-        ) +
-        alignments(code)
-          .map(
-            ({ x, y }) =>
-              framePath(x, y, style.frame, true, 5) +
-              ballPath(x + 2, y + 2, style.ball, true, 1),
-          )
-          .join(""),
-      fill: colors.body,
-    },
-    {
-      d: corners
-        .map((eye) => framePath(eye.x, eye.y, style.frame, down(eye)))
-        .join(""),
-      fill: colors.frame,
-    },
-    {
-      d: corners
-        .map((eye) => ballPath(eye.x + 2, eye.y + 2, style.ball, down(eye)))
-        .join(""),
-      fill: colors.ball,
-    },
-    ...(badge && code.logo ? badgeLayers(code.logo, colors.body, badge) : []),
-  ];
+  const filled = (d: string, paint: Paint): Layer => ({
+    d,
+    filled: true,
+    paint,
+  });
+  const body =
+    bodyPath(
+      code.size,
+      (x, y) => code.dark[y][x] && !inEye(x, y) && !code.alignment[y][x],
+      style.body,
+    ) +
+    alignments(code)
+      .map(
+        ({ x, y }) =>
+          framePath(x, y, style.frame, true, 5) +
+          ballPath(x + 2, y + 2, style.ball, true, 1),
+      )
+      .join("");
+  const frames = corners
+    .map((eye) => framePath(eye.x, eye.y, style.frame, down(eye)))
+    .join("");
+  const balls = corners
+    .map((eye) => ballPath(eye.x + 2, eye.y + 2, style.ball, down(eye)))
+    .join("");
+  return {
+    code: [
+      filled(body, colors.body),
+      filled(frames, colors.frame),
+      filled(balls, colors.ball),
+    ],
+    ...(logo && code.logo
+      ? logoShapes(code.logo, logo)
+      : { clear: [], logo: [] }),
+  };
 }
 
-/** The disc and the icon of a badge, in the logo's place. */
-function badgeLayers(
-  box: { x: number; y: number; width: number },
-  paint: Paint,
-  badge: Badge,
-): Layer[] {
-  // The icon's 24 units take 60% of the disc.
-  const scale = (box.width * 0.6) / 24;
-  const middle = { x: box.x + box.width / 2, y: box.y + box.width / 2 };
-  return [
-    {
-      d: rect(box.x, box.y, box.width, box.width, round(box.width / 2)),
-      fill: paint,
-    },
-    {
-      d: QR_ICONS[badge.icon],
-      fill: badge.color,
-      icon: {
-        x: middle.x - 12 * scale,
-        y: middle.y - 12 * scale,
-        scale,
+/** A logo's margin, and the icon it draws: on its own, or in a circle. */
+function logoShapes(box: Box, logo: Logo): Pick<Drawing, "clear" | "logo"> {
+  const m = LOGO_MARGIN;
+  if (logo.kind === "image")
+    return {
+      clear: [
+        {
+          d: rect(box.x - m, box.y - m, box.width + 2 * m, box.height + 2 * m),
+          filled: true,
+        },
+      ],
+      logo: [],
+    };
+  const side = box.width;
+  const middle = { x: box.x + side / 2, y: box.y + side / 2 };
+  // In a circle, the icon's 24 units take 60% of it; on its own, all the box.
+  const scale = (side * (logo.circle ? 0.6 : 1)) / 24;
+  const at = { x: middle.x - 12 * scale, y: middle.y - 12 * scale, scale };
+  const icon: Layer = {
+    d: QR_ICONS[logo.icon],
+    filled: false,
+    line: 2,
+    at,
+    paint: logo.color,
+  };
+  if (!logo.circle)
+    return {
+      // The icon's outline, filled in, and a margin beyond its lines.
+      clear: [{ d: icon.d, filled: true, line: 2 + (2 * m) / scale, at }],
+      logo: [icon],
+    };
+  // A ring as thick as the icon's lines.
+  const ring = 2 * scale;
+  return {
+    clear: [
+      {
+        d: rect(
+          box.x - m,
+          box.y - m,
+          side + 2 * m,
+          side + 2 * m,
+          round(side / 2 + m),
+        ),
+        filled: true,
       },
-    },
-  ];
+    ],
+    logo: [
+      {
+        d:
+          rect(box.x, box.y, side, side, round(side / 2)) +
+          rect(
+            box.x + ring,
+            box.y + ring,
+            side - 2 * ring,
+            side - 2 * ring,
+            round(side / 2 - ring),
+            false,
+          ),
+        filled: true,
+        paint: logo.color,
+      },
+      icon,
+    ],
+  };
 }
 
 /** A small sample of the body: the pattern its picture shows. */
@@ -393,18 +452,18 @@ export function shapePicture(
 }
 
 /**
- * The code as SVG, `side` pixels wide: its layers on a light square unless
- * it's transparent, and the logo (an image's URL, a `data:` one so the file
+ * The code as SVG, `side` pixels wide: its drawing on a light square unless
+ * it's transparent, and the logo image (its URL, a `data:` one so the file
  * stands alone) in its place.
  */
 export function qrSvg(
   code: QrCode,
-  layers: Layer[],
+  drawn: Drawing,
   options: {
     side: number;
     quiet: boolean;
     light: string | null;
-    logo: string | null;
+    image: string | null;
   },
 ): string {
   const margin = options.quiet ? QUIET : 0;
@@ -418,43 +477,61 @@ export function qrSvg(
     );
   // One definition per gradient, in the code's modules (as the paths).
   const gradients: Gradient[] = [];
-  const fill = (paint: Paint) => {
-    if (typeof paint === "string") return paint;
-    let index = gradients.indexOf(paint);
-    if (index < 0) index = gradients.push(paint) - 1;
+  const paint = (value: Paint) => {
+    if (typeof value === "string") return value;
+    let index = gradients.indexOf(value);
+    if (index < 0) index = gradients.push(value) - 1;
     return `url(#qr-gradient-${index})`;
   };
-  const paths = layers
-    .filter((layer) => layer.d)
-    .map((layer) =>
-      layer.icon
-        ? `<path fill="none" stroke="${fill(layer.fill)}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" transform="translate(${n(layer.icon.x)} ${n(layer.icon.y)}) scale(${n(layer.icon.scale)})" d="${layer.d}"/>`
-        : `<path fill="${fill(layer.fill)}" d="${layer.d}"/>`,
+  const path = (shape: Shape, color: string) => {
+    const line = shape.line
+      ? ` stroke="${color}" stroke-width="${n(shape.line)}" stroke-linecap="round" stroke-linejoin="round"`
+      : "";
+    const at = shape.at
+      ? ` transform="translate(${n(shape.at.x)} ${n(shape.at.y)}) scale(${shape.at.scale})"`
+      : "";
+    return `<path fill="${shape.filled ? color : "none"}"${line}${at} d="${shape.d}"/>`;
+  };
+  const draw = (layers: Layer[]) =>
+    layers
+      .filter((layer) => layer.d)
+      .map((layer) => path(layer, paint(layer.paint)));
+  const codePaths = draw(drawn.code);
+  const logoPaths = draw(drawn.logo);
+  // On a transparent background, the logo's margin is cut out of the code.
+  const cut = drawn.clear.length > 0 && !options.light;
+  const defs = gradients.map((gradient, index) => {
+    const tag =
+      gradient.kind === "linear" ? "linearGradient" : "radialGradient";
+    const geometry = Object.entries(gradientGeometry(gradient.kind, code.size))
+      .map(([key, value]) => ` ${key}="${n(value)}"`)
+      .join("");
+    return (
+      `<${tag} id="qr-gradient-${index}" gradientUnits="userSpaceOnUse"${geometry}>` +
+      `<stop offset="0" stop-color="${gradient.from}"/>` +
+      `<stop offset="1" stop-color="${gradient.to}"/></${tag}>`
+    );
+  });
+  if (cut)
+    defs.push(
+      `<mask id="qr-clear" maskUnits="userSpaceOnUse" x="0" y="0" width="${code.size}" height="${code.size}">` +
+        `<rect width="${code.size}" height="${code.size}" fill="#ffffff"/>` +
+        drawn.clear.map((shape) => path(shape, "#000000")).join("") +
+        "</mask>",
     );
   parts.push(`<g transform="translate(${margin} ${margin})">`);
-  if (gradients.length) {
-    parts.push("<defs>");
-    gradients.forEach((gradient, index) => {
-      const tag =
-        gradient.kind === "linear" ? "linearGradient" : "radialGradient";
-      const geometry = Object.entries(
-        gradientGeometry(gradient.kind, code.size),
-      )
-        .map(([key, value]) => ` ${key}="${n(value)}"`)
-        .join("");
-      parts.push(
-        `<${tag} id="qr-gradient-${index}" gradientUnits="userSpaceOnUse"${geometry}>` +
-          `<stop offset="0" stop-color="${gradient.from}"/>` +
-          `<stop offset="1" stop-color="${gradient.to}"/></${tag}>`,
-      );
-    });
-    parts.push("</defs>");
-  }
-  parts.push(...paths);
-  if (options.logo && code.logo) {
+  if (defs.length) parts.push(`<defs>${defs.join("")}</defs>`);
+  if (cut) parts.push(`<g mask="url(#qr-clear)">`, ...codePaths, "</g>");
+  else
+    parts.push(
+      ...codePaths,
+      ...drawn.clear.map((shape) => path(shape, options.light!)),
+    );
+  parts.push(...logoPaths);
+  if (options.image && code.logo) {
     const { x, y, width, height } = code.logo;
     parts.push(
-      `<image href="${options.logo}" x="${x}" y="${y}" width="${width}" height="${height}"/>`,
+      `<image href="${options.image}" x="${n(x)}" y="${n(y)}" width="${n(width)}" height="${n(height)}"/>`,
     );
   }
   parts.push("</g></svg>");

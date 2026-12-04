@@ -15,13 +15,13 @@ import { embedMetadata } from "../core/embed";
 import type { ImageFormat } from "../core/files";
 import { profileOf, readMetadata } from "../core/metadata";
 import { defaults } from "../core/params";
-import { qrCode } from "../core/qr";
+import { placement, qrCode } from "../core/qr";
 import {
   BALL_SHAPES,
   BODY_SHAPES,
   FRAME_SHAPES,
+  drawing,
   eyes,
-  layers,
 } from "../core/qr-draw";
 import { QR_ICONS } from "../core/qr-icons";
 import { getOp } from "../ops";
@@ -652,7 +652,7 @@ describe("QR code", () => {
     const made = (await create(
       action("qr", {
         text: link,
-        logo: "image",
+        logo: "upload",
         logoImage: await logo(),
         logoSize: 25,
         transparent: true,
@@ -663,6 +663,14 @@ describe("QR code", () => {
     const image = (await decode(made.pixels)).image;
     expect(pixel(image, 2, 2)[3]).toBe(0);
     expect(read(image)).toBe(link);
+    // The logo's margin is cut out of the code: transparent, half a module
+    // left of the logo, whatever module was there.
+    const code = qrCode(link, { logo: { aspect: 1, share: 0.25 } });
+    const { module, offset } = placement(code.size, 1024, true);
+    const at = (modules: number) => Math.round(offset + modules * module);
+    const box = code.logo!;
+    const middle = at(code.size / 2);
+    expect(pixel(image, at(box.x - 0.5), middle)[3]).toBe(0);
   });
 
   it("writes an SVG, logo included, that scans", async () => {
@@ -670,7 +678,7 @@ describe("QR code", () => {
       action("qr", {
         text: link,
         format: "svg",
-        logo: "image",
+        logo: "upload",
         logoImage: await logo(),
       }),
       context,
@@ -724,15 +732,15 @@ describe("QR code", () => {
   });
 
   it("covers the center of every dark module, and only those, in every body shape", () => {
-    const code = qrCode(link, { correction: "M", logo: null });
+    const code = qrCode(link, { logo: null });
     const corners = eyes(code.size);
     const ctx = context2d(createCanvas(1, 1));
     for (const body of BODY_SHAPES) {
-      const [drawn] = layers(
+      const [drawn] = drawing(
         code,
         { body, frame: "square", ball: "square" },
         { body: "#000000", frame: "#000000", ball: "#000000" },
-      );
+      ).code;
       const path = new Path2D(drawn.d);
       code.dark.forEach((row, y) =>
         row.forEach((dark, x) => {
@@ -747,33 +755,50 @@ describe("QR code", () => {
     }
   });
 
-  it("scans with every icon as its logo, as PNG and SVG", async () => {
-    for (const icon of Object.keys(QR_ICONS)) {
-      const made = (await create(
-        action("qr", { text: link, size: 600, logo: icon, logoSize: 25 }),
-        context,
-      )) as Version;
-      const image = (await decode(made.pixels)).image;
-      expect(await zxingRead(image), icon).toBe(link);
-      // The disc in the code's color in the middle, the icon on it in the background's.
-      const middle = [...Array(40).keys()].map((i) =>
-        pixel(image, 280 + i, 300),
-      );
-      expect(middle.some(([r]) => r === 0)).toBe(true);
-      expect(middle.some(([r]) => r === 255)).toBe(true);
-    }
+  it("scans with every icon from the gallery, in a circle or not, as PNG and SVG", async () => {
+    const code = qrCode(link, { logo: { aspect: 1, share: 0.25 } });
+    const { module, offset } = placement(code.size, 600, true);
+    const at = (modules: number) => Math.round(offset + modules * module);
+    const middle = at(code.size / 2);
+    const radius = code.logo!.width / 2;
+    for (const icon of Object.keys(QR_ICONS))
+      for (const iconCircle of [true, false]) {
+        const made = (await create(
+          action("qr", {
+            text: link,
+            size: 600,
+            logo: "gallery",
+            icon,
+            iconCircle,
+            iconColor: "#a61e4d",
+          }),
+          context,
+        )) as Version;
+        const image = (await decode(made.pixels)).image;
+        expect(await zxingRead(image), `${icon} ${iconCircle}`).toBe(link);
+        if (!iconCircle) continue;
+        // The circle in the icon's color, then the margin, back to the background.
+        expect(pixel(image, at(code.size / 2 + radius - 0.1), middle)).toEqual([
+          0xa6, 0x1e, 0x4d, 255,
+        ]);
+        expect(pixel(image, at(code.size / 2 + radius + 0.6), middle)).toEqual([
+          255, 255, 255, 255,
+        ]);
+      }
     const output = (await create(
       action("qr", {
         text: link,
         format: "svg",
-        logo: "wifi",
+        logo: "gallery",
+        icon: "wifi",
         fill: "radial",
         transparent: true,
       }),
       context,
     )) as Output;
     const svg = await output.blob.text();
-    expect(svg).toContain('stroke="#ffffff"');
+    expect(svg).toContain('stroke="#000000"');
+    expect(svg).toContain('mask="url(#qr-clear)"');
     expect(svg).not.toContain("<image");
     const image = new Image();
     image.src = URL.createObjectURL(output.blob);
@@ -829,7 +854,7 @@ describe("QR code", () => {
     );
     await expect(
       make({
-        logo: "image",
+        logo: "upload",
         logoImage: { id: "bad", name: "bad.png", blob: new Blob(["nope"]) },
       }),
     ).rejects.toThrow(/Can't read the logo/);

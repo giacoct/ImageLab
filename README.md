@@ -8,7 +8,8 @@ on (QR code starts from a text instead). Each tool is a page of its own, and the
 the home page. Tweak the settings while a live preview shows the result
 (zoom in to look closely: what's in view is rendered from the full-size
 image, as sharp as the result), then apply the tool to all the images at
-once.
+once. The results take Apply's place until a setting changes, which brings
+Apply back.
 Results can be renamed before they're saved (tap a name to change it).
 Download the results, one by one or as a ZIP, share them to another app, or
 use them as the input of another tool: crop, then scale, then convert to
@@ -76,13 +77,15 @@ Edge, Safari); elsewhere they're worked on in sRGB.
   as a Google Maps link), with no image to start from. Choose its colors
   (one, a linear or a radial gradient, and the corner eyes in their own),
   the shapes of its modules (squares, rounded, dots, lines, diamonds, small
-  squares) and of its eyes, its size and error correction, and optionally
-  a logo in the middle: your image, or an icon (link, Wi-Fi, email, phone,
-  message, contact, location, calendar, document) on a disc of the code's
-  color. Saved as PNG, which can go on to other tools, or SVG for print.
-  It's checked to scan: every color needs enough contrast with the
-  background, a logo gets the highest error correction and at most a
-  quarter of the code's width, and every combination of shapes is tested
+  squares) and of its eyes, its size, and optionally a logo over the
+  middle, with a module of margin around it: your image, or an icon from
+  the gallery (link, Wi-Fi, email, phone, message, contact, location,
+  calendar, document) in the color you choose, in a circle or on its own.
+  Saved as PNG, which can go on to other tools, or SVG for print. It's
+  made to scan: the error correction is chosen for the text (the highest
+  with a logo), every color needs enough contrast with the background, a
+  logo takes at most a quarter of the code's width (tested with every
+  module under it read wrong), and every combination of shapes is tested
   with ZXing, the reader behind many phone apps.
 
 Images keep their format unless Convert format changes it. HEIC photos

@@ -313,6 +313,12 @@ input[type="color"] {
   min-height: 2rem;
 }
 
+/* Icons only: an even grid, rows filled alike. */
+.segmented.icons {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(2.5rem, 1fr));
+}
+
 .segmented button[aria-pressed="true"] {
   background: var(--sheet);
   box-shadow: 0 0 0 1.5px var(--accent);

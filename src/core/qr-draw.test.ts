@@ -5,7 +5,7 @@ import {
   BALL_SHAPES,
   BODY_SHAPES,
   FRAME_SHAPES,
-  layers,
+  drawing,
   qrSvg,
   shapePicture,
   type Layer,
@@ -43,12 +43,12 @@ function covers(d: string, px: number, py: number): boolean {
   return winding !== 0;
 }
 
-const code = qrCode("https://example.com/draw", {
-  correction: "M",
-  logo: null,
-});
+const code = qrCode("https://example.com/draw", { logo: null });
 const square = { body: "square", frame: "square", ball: "square" } as const;
 const black = { body: "#000000", frame: "#111111", ball: "#222222" };
+const layers = (
+  ...args: Parameters<typeof drawing> extends [unknown, ...infer R] ? R : never
+) => drawing(code, ...args).code;
 
 /** Which module centers the layers paint. */
 const painted = (drawn: Layer[]) =>
@@ -56,10 +56,10 @@ const painted = (drawn: Layer[]) =>
     row.map((_, x) => drawn.some((layer) => covers(layer.d, x + 0.5, y + 0.5))),
   );
 
-describe("layers", () => {
+describe("drawing", () => {
   it("in squares, paints exactly the dark modules, eyes by their own colors", () => {
-    const drawn = layers(code, square, black);
-    expect(drawn.map((layer) => layer.fill)).toEqual([
+    const drawn = layers(square, black);
+    expect(drawn.map((layer) => layer.paint)).toEqual([
       "#000000",
       "#111111",
       "#222222",
@@ -75,9 +75,7 @@ describe("layers", () => {
 
   it("covers every dark module's center, in the straight shapes too", () => {
     for (const body of ["small", "diamonds"] as const)
-      expect(painted(layers(code, { ...square, body }, black))).toEqual(
-        code.dark,
-      );
+      expect(painted(layers({ ...square, body }, black))).toEqual(code.dark);
   });
 
   it("draws every shape as valid path data", () => {
@@ -85,8 +83,58 @@ describe("layers", () => {
     for (const body of BODY_SHAPES)
       for (const frame of FRAME_SHAPES)
         for (const ball of BALL_SHAPES)
-          for (const layer of layers(code, { body, frame, ball }, black))
+          for (const layer of layers({ body, frame, ball }, black))
             expect(layer.d).toMatch(valid);
+  });
+
+  it("leaves the code whole under a logo, with a module of margin around the logo", () => {
+    const withLogo = qrCode("https://example.com/logo", {
+      logo: { aspect: 2, share: 0.2 },
+    });
+    const box = withLogo.logo!;
+    const drawn = drawing(withLogo, square, black, { kind: "image" });
+    expect(drawn.logo).toEqual([]);
+    // Every dark module is drawn, the ones under the logo too.
+    expect(
+      withLogo.dark.every((row, y) =>
+        row.every(
+          (dark, x) =>
+            !dark ||
+            drawn.code.some((layer) => covers(layer.d, x + 0.5, y + 0.5)),
+        ),
+      ),
+    ).toBe(true);
+    const [margin] = drawn.clear;
+    expect(covers(margin.d, box.x - 0.9, box.y + 1)).toBe(true);
+    expect(covers(margin.d, box.x - 1.1, box.y + 1)).toBe(false);
+    expect(covers(margin.d, box.x + box.width + 0.9, box.y + 1)).toBe(true);
+  });
+
+  it("draws a gallery icon in its color, in a circle or on its own", () => {
+    const withLogo = qrCode("https://example.com/icon", {
+      logo: { aspect: 1, share: 0.25 },
+    });
+    const box = withLogo.logo!;
+    const icon = { kind: "icon", icon: "wifi", color: "#a61e4d" } as const;
+    const circled = drawing(withLogo, square, black, { ...icon, circle: true });
+    // The ring, then the icon's lines, in its color.
+    expect(circled.logo.map((layer) => [layer.paint, layer.filled])).toEqual([
+      ["#a61e4d", true],
+      ["#a61e4d", false],
+    ]);
+    expect(circled.logo[1].line).toBe(2);
+    expect(circled.clear[0].d).toContain(
+      `A${String(Math.round((box.width / 2 + 1) * 1000) / 1000)}`,
+    );
+    // On its own, the margin follows the icon's lines, a module wider each side.
+    const alone = drawing(withLogo, square, black, { ...icon, circle: false });
+    expect(alone.logo).toHaveLength(1);
+    const [outline] = alone.clear;
+    const scale = box.width / 24;
+    expect(outline.d).toBe(alone.logo[0].d);
+    expect(outline.filled).toBe(true);
+    expect(outline.line).toBeCloseTo(2 + 2 / scale);
+    expect(outline.at).toEqual(alone.logo[0].at);
   });
 });
 
@@ -100,38 +148,59 @@ describe("shapePicture", () => {
 });
 
 describe("qrSvg", () => {
-  it("writes the layers in the quiet zone, and the logo in its place", () => {
-    const logoCode = qrCode("https://example.com/svg", {
-      correction: "M",
-      logo: { aspect: 1, share: 0.2 },
-    });
-    const drawn = layers(logoCode, square, black);
-    const svg = qrSvg(logoCode, drawn, {
-      side: 512,
-      quiet: true,
-      light: null,
-      logo: "data:image/png;base64,AAAA",
-    });
+  const withLogo = qrCode("https://example.com/svg", {
+    logo: { aspect: 1, share: 0.2 },
+  });
+  const drawn = drawing(withLogo, square, black, { kind: "image" });
+  const options = {
+    side: 512,
+    quiet: true,
+    light: null,
+    image: "data:image/png;base64,AAAA",
+  };
+
+  it("writes the layers in the quiet zone, and the logo image in its place", () => {
+    const svg = qrSvg(withLogo, drawn, options);
     expect(svg).toMatch(/^<svg [^>]*width="512" height="512"/);
-    expect(svg).not.toContain("<rect");
-    const total = logoCode.size + 8;
+    const total = withLogo.size + 8;
     expect(svg).toContain(`viewBox="0 0 ${total} ${total}"`);
     expect(svg).toContain('<g transform="translate(4 4)">');
-    for (const layer of drawn)
-      expect(svg).toContain(`<path fill="${layer.fill}" d="${layer.d}"/>`);
-    const logo = logoCode.logo!;
-    expect(svg).toContain(
-      `<image href="data:image/png;base64,AAAA" x="${logo.x}" y="${logo.y}"`,
+    for (const layer of drawn.code)
+      expect(svg).toContain(`<path fill="${layer.paint}" d="${layer.d}"/>`);
+    expect(svg).toMatch(/<image href="data:image\/png;base64,AAAA" x="[\d.]+"/);
+  });
+
+  it("cuts the logo's margin out of the code when transparent, paints it on a background", () => {
+    const transparent = qrSvg(withLogo, drawn, options);
+    expect(transparent).toContain('<mask id="qr-clear"');
+    expect(transparent).toContain('<g mask="url(#qr-clear)">');
+    expect(transparent).not.toMatch(/^<svg [^>]*><rect/);
+    const opaque = qrSvg(withLogo, drawn, { ...options, light: "#ffeedd" });
+    expect(opaque).not.toContain("<mask");
+    expect(opaque).toContain(`<path fill="#ffeedd" d="${drawn.clear[0].d}"/>`);
+    // The margin comes after the code, the image after the margin.
+    expect(opaque.indexOf(drawn.clear[0].d)).toBeGreaterThan(
+      opaque.indexOf(drawn.code[2].d),
     );
-    expect(
-      qrSvg(logoCode, drawn, {
-        side: 512,
-        quiet: false,
-        light: "#ffeedd",
-        logo: null,
-      }),
-    ).toContain(
-      `<rect width="${logoCode.size}" height="${logoCode.size}" fill="#ffeedd"/>`,
+    expect(opaque.indexOf("<image")).toBeGreaterThan(
+      opaque.indexOf(drawn.clear[0].d),
+    );
+  });
+
+  it("draws icon lines with their width, ends and place", () => {
+    const icon = drawing(withLogo, square, black, {
+      kind: "icon",
+      icon: "link",
+      color: "#000000",
+      circle: false,
+    });
+    const svg = qrSvg(withLogo, icon, {
+      ...options,
+      light: "#ffffff",
+      image: null,
+    });
+    expect(svg).toMatch(
+      /<path fill="none" stroke="#000000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" transform="translate\([\d.]+ [\d.]+\) scale\([\d.]+\)" d="M10 13/,
     );
   });
 });
@@ -143,7 +212,7 @@ describe("qrSvg with gradients", () => {
       from: "#000000",
       to: "#3b5bdb",
     } as const;
-    const drawn = layers(code, square, {
+    const drawn = drawing(code, square, {
       body: gradient,
       frame: gradient,
       ball: "#112233",
@@ -152,7 +221,7 @@ describe("qrSvg with gradients", () => {
       side: 256,
       quiet: false,
       light: "#ffffff",
-      logo: null,
+      image: null,
     });
     const half = code.size / 2;
     expect(svg.match(/<radialGradient /g)).toHaveLength(1);

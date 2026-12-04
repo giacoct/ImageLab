@@ -4,22 +4,27 @@
  * `qr-content.ts`, how they look `qr-draw.ts`.
  *
  * Built to scan. Every module is the same whole number of pixels, with the
- * standard quiet zone around them. A logo takes the middle of the code: the
- * modules under it are cleared, so it can't be mistaken for them. It's only
- * allowed with the highest error correction, which rebuilds them, and never
- * over the patterns a reader finds the code by (finders, timing, format and
- * version information), and at most `MAX_LOGO` of the code's width. The
- * tests decode codes made this way.
+ * standard quiet zone around them. The error correction is chosen for the
+ * text: Medium, or more where it doesn't make the code larger, Low only for
+ * a text too long otherwise; with a logo, the highest. A logo goes over the
+ * middle of the code with a module of margin around it: the modules it
+ * touches are lost to readers, and rebuilt by the error correction. It's
+ * never over the patterns a reader finds the code by (finders, timing,
+ * format and version information), and with its margin it takes at most
+ * `MAX_COVER` of the code's width. The tests decode codes made this way,
+ * with the modules under it read wrong.
  */
 
 import { encode } from "uqr";
 
-export type Correction = "L" | "M" | "Q" | "H";
-
 /** The quiet zone the standard asks for around the code, in modules. */
 export const QUIET = 4;
-/** The largest share of the code's width a logo (and the space around it) may take. */
+/** The space around a logo, in modules. */
+export const LOGO_MARGIN = 1;
+/** The largest share of the code's width a logo may take. */
 export const MAX_LOGO = 0.25;
+/** The largest share of the code's width the modules a logo touches may take, margin included. */
+const MAX_COVER = 0.28;
 /**
  * The smallest version a code with a logo gets (33 modules): a short text
  * would make a code too small to leave room for one.
@@ -41,69 +46,55 @@ export interface Box {
 export interface QrCode {
   /** Modules per side, quiet zone excluded. */
   size: number;
-  /** `dark[y][x]`, with the modules under the logo cleared. */
+  /** `dark[y][x]`: whether the module is dark. */
   dark: boolean[][];
   /**
    * `alignment[y][x]`: whether the module is in one of the alignment
    * patterns (the small targets readers correct the code's perspective by).
    */
   alignment: boolean[][];
-  /** The modules cleared for the logo, or null. */
-  cleared: Box | null;
-  /** Where the logo goes, in the cleared modules: half a module from their edges. */
+  /** Where the logo goes, centered, or null. */
   logo: Box | null;
+  /** The modules the logo and its margin touch: lost to readers. */
+  covered: Box | null;
 }
 
 export interface QrOptions {
-  correction: Correction;
-  /** The logo's width / height and the share of the code's width it may take (up to `MAX_LOGO`), if there's one. */
+  /** The logo's width / height and the share of the code's width it takes (up to `MAX_LOGO`), if there's one. */
   logo: { aspect: number; share: number } | null;
 }
 
 /** The code for `text`, with room for the logo if there's one. */
-export function qrCode(text: string, { correction, logo }: QrOptions): QrCode {
+export function qrCode(text: string, { logo }: QrOptions): QrCode {
   if (!text) throw new Error("Type the text or link to encode.");
-  let encoded;
-  try {
-    encoded = encode(wellFormed(text), {
-      // A logo needs all the error correction there is.
-      ecc: logo ? "H" : correction,
+  const encodeAt = (ecc: "L" | "M" | "H") =>
+    encode(wellFormed(text), {
+      ecc,
       // Higher, where it doesn't make the code larger.
       boostEcc: true,
       minVersion: logo ? LOGO_VERSION : 1,
       border: 0,
     });
+  let encoded;
+  try {
+    // A logo needs all the error correction there is.
+    encoded = encodeAt(logo ? "H" : "M");
   } catch (error) {
     if (!(error instanceof RangeError)) throw error;
-    const lower = logo
-      ? ", or remove the logo"
-      : correction !== "L"
-        ? ", or lower the error correction"
-        : "";
-    throw new Error(`Too long for a QR code: shorten the text${lower}.`);
+    if (logo)
+      throw new Error(
+        "Too long for a QR code with a logo: shorten the text, or remove the logo.",
+      );
+    try {
+      encoded = encodeAt("L");
+    } catch {
+      throw new Error("Too long for a QR code: shorten the text.");
+    }
   }
   const { size, data, types } = encoded;
   const alignment = types.map((row) => row.map((type) => type === ALIGNMENT));
-  if (!logo) return { size, dark: data, alignment, cleared: null, logo: null };
-
-  const cleared = logoBox(size, types, logo.aspect, logo.share);
-  const dark = data.map((row, y) =>
-    row.map((on, x) => on && !inside(cleared, x, y)),
-  );
-  // Half a module of space around the logo.
-  const inset = (box: Box): Box => ({
-    x: box.x + 0.5,
-    y: box.y + 0.5,
-    width: box.width - 1,
-    height: box.height - 1,
-  });
-  return {
-    size,
-    dark,
-    alignment,
-    cleared,
-    logo: fitted(inset(cleared), logo.aspect),
-  };
+  if (!logo) return { size, dark: data, alignment, logo: null, covered: null };
+  return { size, dark: data, alignment, ...logoPlace(size, types, logo) };
 }
 
 /**
@@ -113,56 +104,51 @@ export function qrCode(text: string, { correction, logo }: QrOptions): QrCode {
 const wellFormed = (text: string) =>
   new TextDecoder().decode(new TextEncoder().encode(text));
 
-const inside = (box: Box, x: number, y: number) =>
-  x >= box.x && x < box.x + box.width && y >= box.y && y < box.y + box.height;
-
 /**
- * The modules cleared for a logo: centered, of the logo's shape, about
- * `share` of the code's width along its longer side (never more than
- * `MAX_LOGO`), an odd number of modules each way (so it's centered on
- * them), and only over data or alignment modules. At least 3 each way.
+ * Where a logo goes: centered, `share` of the code's width along its longer
+ * side, smaller if its margin would take more than `MAX_COVER` or reach the
+ * patterns readers need.
  */
-function logoBox(
+function logoPlace(
   size: number,
   types: number[][],
-  aspect: number,
-  share: number,
-): Box {
-  const odd = (n: number) => Math.max(3, Math.round((n - 1) / 2) * 2 + 1);
-  const largest = Math.floor(size * MAX_LOGO);
-  let side = Math.min(odd(size * share), largest - ((largest + 1) % 2));
-  for (; side >= 3; side -= 2) {
-    const width = aspect >= 1 ? side : odd(Math.round(side * aspect));
-    const height = aspect >= 1 ? odd(Math.round(side / aspect)) : side;
-    const box = {
+  { aspect, share }: { aspect: number; share: number },
+): { logo: Box; covered: Box } {
+  let side = Math.min(share, MAX_LOGO) * size;
+  side = Math.min(side, MAX_COVER * size - 2 * LOGO_MARGIN);
+  for (; side >= 2; side -= 0.5) {
+    const width = aspect >= 1 ? side : side * aspect;
+    const height = aspect >= 1 ? side / aspect : side;
+    const logo = {
       x: (size - width) / 2,
       y: (size - height) / 2,
       width,
       height,
     };
-    if (coversOnly(box, types)) return box;
+    const covered = touched(logo, LOGO_MARGIN);
+    if (coversOnly(covered, types)) return { logo, covered };
   }
   // Can't happen from version 4 on: the middle is data there.
   throw new Error("This QR code has no room for a logo.");
 }
 
+/** The modules a box, grown by `margin`, touches. */
+function touched(box: Box, margin: number): Box {
+  const x = Math.floor(box.x - margin);
+  const y = Math.floor(box.y - margin);
+  return {
+    x,
+    y,
+    width: Math.ceil(box.x + box.width + margin) - x,
+    height: Math.ceil(box.y + box.height + margin) - y,
+  };
+}
+
 function coversOnly(box: Box, types: number[][]): boolean {
   for (let y = box.y; y < box.y + box.height; y++)
     for (let x = box.x; x < box.x + box.width; x++)
-      if (types[y][x] !== DATA && types[y][x] !== ALIGNMENT) return false;
+      if (types[y]?.[x] !== DATA && types[y]?.[x] !== ALIGNMENT) return false;
   return true;
-}
-
-/** The largest box of `aspect` inside `box`, centered in it. */
-function fitted(box: Box, aspect: number): Box {
-  const width = Math.min(box.width, box.height * aspect);
-  const height = width / aspect;
-  return {
-    x: box.x + (box.width - width) / 2,
-    y: box.y + (box.height - height) / 2,
-    width,
-    height,
-  };
 }
 
 /** Where the code goes in a square image `side` pixels wide. */

@@ -24,6 +24,3 @@ export const QR_ICONS = {
 } as const;
 
 export type QrIcon = keyof typeof QR_ICONS;
-
-/** The icon of a name, if it's one of them. */
-export const isQrIcon = (name: string): name is QrIcon => name in QR_ICONS;

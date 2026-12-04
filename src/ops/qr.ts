@@ -34,14 +34,16 @@ import {
   BALL_SHAPES,
   BODY_SHAPES,
   FRAME_SHAPES,
-  layers,
   qrSvg,
+  drawing,
   gradientGeometry,
   shapePicture,
-  type Layer,
+  type Drawing,
+  type Logo,
   type Paint,
+  type Shape,
 } from "../core/qr-draw";
-import { isQrIcon } from "../core/qr-icons";
+import type { QrIcon } from "../core/qr-icons";
 import {
   context2d,
   createCanvas,
@@ -59,10 +61,23 @@ const is =
 
 /** Whether the settings put a logo in: an icon, or an image that's been picked. */
 function hasLogo(values: AnyValues): boolean {
-  return values.logo === "image"
+  return values.logo === "upload"
     ? values.logoImage !== null
-    : values.logo !== "none";
+    : values.logo === "gallery";
 }
+
+/** The gallery's icons, by name. */
+const GALLERY: Record<QrIcon, string> = {
+  link: "Link",
+  wifi: "Wi-Fi",
+  mail: "Email",
+  phone: "Phone",
+  "message-square": "Message",
+  "contact-round": "Contact",
+  "map-pin": "Location",
+  calendar: "Calendar",
+  "file-text": "Document",
+};
 
 const params = {
   content: p.choice({
@@ -72,7 +87,7 @@ const params = {
       { value: "text", label: "Text or link" },
       { value: "wifi", label: "Wi-Fi" },
       { value: "email", label: "Email" },
-      { value: "phone", label: "Phone call" },
+      { value: "phone", label: "Phone number" },
       { value: "sms", label: "Text message (SMS)" },
       { value: "contact", label: "Contact" },
       { value: "place", label: "Location" },
@@ -235,40 +250,52 @@ const params = {
     section: "Colors",
   }),
   logo: p.choice({
-    label: "Icon or image",
+    label: "Add a logo",
     default: "none",
     options: [
-      { value: "none", label: "No logo", icon: "ban" },
-      { value: "image", label: "Your image", icon: "image-plus" },
-      ...(
-        [
-          ["link", "Link"],
-          ["wifi", "Wi-Fi"],
-          ["mail", "Email"],
-          ["phone", "Phone"],
-          ["message-square", "Message"],
-          ["contact-round", "Contact"],
-          ["map-pin", "Location"],
-          ["calendar", "Calendar"],
-          ["file-text", "Document"],
-        ] as const
-      ).map(([value, label]) => ({ value, label, icon: value })),
+      { value: "none", label: "None" },
+      { value: "upload", label: "Upload" },
+      { value: "gallery", label: "Gallery" },
     ],
-    display: "icons",
-    hint: "In the middle of the code, which then gets the highest error correction to still scan.",
+    hint: "Over the middle of the code, with a margin around it. The code then gets the highest error correction, to still scan.",
     section: "Logo",
   }),
   logoImage: p.image({
     label: "Logo image",
-    when: (values) => values.logo === "image",
+    when: (values) => values.logo === "upload",
+    section: "Logo",
+  }),
+  icon: p.choice({
+    label: "Icon",
+    default: "link",
+    options: (Object.keys(GALLERY) as QrIcon[]).map((value) => ({
+      value,
+      label: GALLERY[value],
+      icon: value,
+    })),
+    display: "icons",
+    when: (values) => values.logo === "gallery",
+    section: "Logo",
+  }),
+  iconColor: p.color({
+    label: "Icon color",
+    default: "#000000",
+    when: (values) => values.logo === "gallery",
+    section: "Logo",
+  }),
+  iconCircle: p.boolean({
+    label: "Circle around the icon",
+    default: true,
+    when: (values) => values.logo === "gallery",
     section: "Logo",
   }),
   logoSize: p.number({
     label: "Logo size",
-    default: 20,
+    default: MAX_LOGO * 100,
     min: 10,
     max: MAX_LOGO * 100,
     unit: "%",
+    hint: "Of the code's width. The largest is the most that's sure to scan.",
     when: hasLogo,
     section: "Logo",
   }),
@@ -320,19 +347,6 @@ const params = {
       picture: shapePicture("ball", value),
     })),
     display: "icons",
-    section: "Design",
-  }),
-  correction: p.choice({
-    label: "Error correction",
-    default: "M",
-    options: [
-      { value: "L", label: "Low" },
-      { value: "M", label: "Medium" },
-      { value: "Q", label: "High" },
-      { value: "H", label: "Highest" },
-    ],
-    hint: "Higher still scans when the code is damaged or dirty, but is denser.",
-    when: (values) => !hasLogo(values),
     section: "Design",
   }),
   quiet: p.boolean({
@@ -409,10 +423,10 @@ function contentText(values: Values<typeof params>): string {
   }
 }
 
-/** The code the settings ask for, its layers, and the logo's image if there's one. */
+/** The code the settings ask for, drawn, and the logo's image if there's one. */
 async function codeFor(
   values: Values<typeof params>,
-): Promise<{ code: QrCode; layers: Layer[]; logo: Img | null }> {
+): Promise<{ code: QrCode; drawn: Drawing; image: Img | null }> {
   // Transparent, it goes on some background: the colors must suit a white one.
   const light = (values.transparent ? null : values.light) ?? "#ffffff";
   const gradient = values.fill !== "solid";
@@ -423,17 +437,16 @@ async function codeFor(
     checkColors(values.ballColor, light, "eye ball color");
   }
   const text = contentText(values);
-  const logo =
-    values.logo === "image" && values.logoImage
+  const image =
+    values.logo === "upload" && values.logoImage
       ? await logoImage(values.logoImage)
       : null;
-  const icon = isQrIcon(values.logo) ? values.logo : null;
+  const gallery = values.logo === "gallery";
   const share = values.logoSize / 100;
   const code = qrCode(text, {
-    correction: values.correction,
-    logo: logo
-      ? { aspect: logo.width / logo.height, share }
-      : icon
+    logo: image
+      ? { aspect: image.width / image.height, share }
+      : gallery
         ? { aspect: 1, share }
         : null,
   });
@@ -445,9 +458,49 @@ async function codeFor(
   const colors = values.eyeColors
     ? { body, frame: values.frameColor, ball: values.ballColor }
     : { body, frame: body, ball: body };
-  // The icon in the background's color (white for a transparent one).
-  const badge = icon && { icon, color: light };
-  return { code, layers: layers(code, style, colors, badge), logo };
+  const logo: Logo | null = image
+    ? { kind: "image" }
+    : gallery
+      ? {
+          kind: "icon",
+          icon: values.icon,
+          color: values.iconColor,
+          circle: values.iconCircle,
+        }
+      : null;
+  return { code, drawn: drawing(code, style, colors, logo), image };
+}
+
+/**
+ * Paint a shape: fill it, draw its lines, or both. A gradient goes by the
+ * code's modules, so it's for shapes in them (an icon's are in its own
+ * units, and in one color).
+ */
+function paintShape(
+  ctx: OffscreenCanvasRenderingContext2D,
+  shape: Shape,
+  style: string | CanvasGradient,
+): void {
+  const path = new Path2D(shape.d);
+  ctx.save();
+  if (shape.at) {
+    ctx.translate(shape.at.x, shape.at.y);
+    ctx.scale(shape.at.scale, shape.at.scale);
+  }
+  if (shape.filled) {
+    ctx.fillStyle = style;
+    ctx.fill(path);
+  }
+  if (shape.line) {
+    Object.assign(ctx, {
+      strokeStyle: style,
+      lineWidth: shape.line,
+      lineCap: "round",
+      lineJoin: "round",
+    });
+    ctx.stroke(path);
+  }
+  ctx.restore();
 }
 
 /** The paint as the canvas fills with it, in modules (as the paths). */
@@ -494,7 +547,7 @@ export const qr = createOp({
   size: ({ size }) => ({ width: size, height: size }),
 
   async run(values, context) {
-    const { code, layers, logo } = await codeFor(values);
+    const { code, drawn, image } = await codeFor(values);
     const side = values.size;
     const { module, offset } = placement(code.size, side, values.quiet);
     const light = values.transparent ? null : values.light;
@@ -514,42 +567,32 @@ export const qr = createOp({
       offset * scale,
       offset * scale,
     );
-    for (const layer of layers) {
-      const paint = canvasPaint(ctx, layer.fill, code.size);
-      if (!layer.icon) {
-        ctx.fillStyle = paint;
-        ctx.fill(new Path2D(layer.d));
-        continue;
-      }
-      ctx.save();
-      ctx.translate(layer.icon.x, layer.icon.y);
-      ctx.scale(layer.icon.scale, layer.icon.scale);
-      Object.assign(ctx, {
-        strokeStyle: paint,
-        lineWidth: 2,
-        lineCap: "round",
-        lineJoin: "round",
-      });
-      ctx.stroke(new Path2D(layer.d));
-      ctx.restore();
-    }
-    if (logo && code.logo) {
+    for (const layer of drawn.code)
+      paintShape(ctx, layer, canvasPaint(ctx, layer.paint, code.size));
+    // The logo's margin: the background again, or cut out to transparency.
+    ctx.save();
+    if (!light) ctx.globalCompositeOperation = "destination-out";
+    for (const shape of drawn.clear) paintShape(ctx, shape, light ?? "#000000");
+    ctx.restore();
+    for (const layer of drawn.logo)
+      paintShape(ctx, layer, canvasPaint(ctx, layer.paint, code.size));
+    if (image && code.logo) {
       const box = code.logo;
-      ctx.drawImage(logo, box.x, box.y, box.width, box.height);
+      ctx.drawImage(image, box.x, box.y, box.width, box.height);
     }
     return canvas;
   },
 
   async vector(values) {
     if (values.format !== "svg") return null;
-    const { code, layers, logo } = await codeFor(values);
+    const { code, drawn, image } = await codeFor(values);
     placement(code.size, values.size, values.quiet); // too small?
-    const svg = qrSvg(code, layers, {
+    const svg = qrSvg(code, drawn, {
       side: values.size,
       quiet: values.quiet,
       light: values.transparent ? null : values.light,
       // Sharp enough for the largest size the code is printed at.
-      logo: logo && (await dataUrl(logo, 1024)),
+      image: image && (await dataUrl(image, 1024)),
     });
     return new Blob([svg], { type: "image/svg+xml" });
   },

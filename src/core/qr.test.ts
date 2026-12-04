@@ -1,5 +1,4 @@
 import jsQR from "jsqr";
-import { encode } from "uqr";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -33,15 +32,40 @@ function read(code: QrCode): string | null {
 const textOf = (length: number) =>
   Array.from({ length }, (_, i) => "https://example.com/Ab9-"[i % 24]).join("");
 
-const plain: QrOptions = { correction: "M", logo: null };
+const plain: QrOptions = { logo: null };
+
+/** The code with every module the logo touches read wrong: the worst a logo can do. */
+const flipped = (code: QrCode): QrCode => {
+  const box = code.covered!;
+  return {
+    ...code,
+    dark: code.dark.map((row, y) =>
+      row.map((on, x) =>
+        x >= box.x &&
+        x < box.x + box.width &&
+        y >= box.y &&
+        y < box.y + box.height
+          ? !on
+          : on,
+      ),
+    ),
+  };
+};
 
 describe("qrCode", () => {
-  it("encodes text of any length, at every correction level", () => {
-    for (const correction of ["L", "M", "Q", "H"] as const)
-      for (const length of [1, 20, 120, 600, 1200]) {
-        const text = textOf(length);
-        expect(read(qrCode(text, { correction, logo: null }))).toBe(text);
-      }
+  it("encodes text of any length", () => {
+    for (const length of [1, 20, 120, 600, 1200, 2000]) {
+      const text = textOf(length);
+      expect(read(qrCode(text, plain))).toBe(text);
+    }
+  });
+
+  it("chooses the error correction: Medium or more, Low only for long texts", () => {
+    // 20 characters fit version 2 at Medium, which has room for more.
+    expect(qrCode(textOf(20), plain).size).toBe(25);
+    // Too long for Medium (2331 bytes at most), it still fits at Low.
+    const long = textOf(2500);
+    expect(read(qrCode(long, plain))).toBe(long);
   });
 
   it("encodes any text as UTF-8, broken surrogates too", () => {
@@ -52,73 +76,38 @@ describe("qrCode", () => {
 
   it("says what to do when the text is empty or too long", () => {
     expect(() => qrCode("", plain)).toThrow("Type the text");
-    const long = textOf(3000);
-    expect(() => qrCode(long, plain)).toThrow("or lower the error correction");
-    expect(() => qrCode(long, { correction: "L", logo: null })).toThrow(
-      /shorten the text\.$/,
-    );
+    expect(() => qrCode(textOf(3000), plain)).toThrow(/shorten the text\.$/);
     expect(() =>
-      qrCode(textOf(1500), {
-        correction: "L",
-        logo: { aspect: 1, share: 0.2 },
-      }),
+      qrCode(textOf(1500), { logo: { aspect: 1, share: 0.2 } }),
     ).toThrow("or remove the logo");
   });
 
-  it("scans with a logo of any shape at the largest size, whatever the logo looks like", () => {
-    for (const length of [1, 40, 150, 400, 800, 1200])
+  it("scans with the largest logo of any shape, whatever the logo looks like", () => {
+    for (const length of [1, 40, 160, 400, 800, 1200])
       for (const aspect of [1, 3, 1 / 3]) {
         const text = textOf(length);
-        const code = qrCode(text, {
-          correction: "L",
-          logo: { aspect, share: MAX_LOGO },
-        });
-        const box = code.cleared!;
-        expect(box.width).toBeGreaterThanOrEqual(3);
-        expect(Math.max(box.width, box.height)).toBeLessThanOrEqual(
+        const code = qrCode(text, { logo: { aspect, share: MAX_LOGO } });
+        const logo = code.logo!;
+        expect(Math.max(logo.width, logo.height)).toBeLessThanOrEqual(
           code.size * MAX_LOGO,
         );
         expect(read(code)).toBe(text);
-        // The worst a logo can do: every module under it read wrong.
-        const original = encode(text, {
-          ecc: "H",
-          boostEcc: true,
-          minVersion: 4,
-          border: 0,
-        }).data;
-        const flipped = code.dark.map((row, y) =>
-          row.map((on, x) =>
-            x >= box.x &&
-            x < box.x + box.width &&
-            y >= box.y &&
-            y < box.y + box.height
-              ? !original[y][x]
-              : on,
-          ),
-        );
-        expect(read({ ...code, dark: flipped })).toBe(text);
+        expect(read(flipped(code)), `${length} ${aspect}`).toBe(text);
       }
   });
 
-  it("puts the logo in the middle of the cleared modules, about the size asked", () => {
+  it("puts the logo in the middle, the modules it touches with its margin around it", () => {
     const code = qrCode("https://example.com", {
-      correction: "M",
-      logo: { aspect: 2, share: MAX_LOGO },
+      logo: { aspect: 2, share: 0.2 },
     });
-    const { cleared, logo } = code;
-    expect(code.size).toBeGreaterThanOrEqual(33);
-    expect(cleared!.x * 2 + cleared!.width).toBe(code.size);
-    expect(logo!.width / logo!.height).toBeCloseTo(2);
-    expect(logo!.x).toBeGreaterThanOrEqual(cleared!.x + 0.5);
-    expect(logo!.x + logo!.width).toBeLessThanOrEqual(
-      cleared!.x + cleared!.width - 0.5,
-    );
-    // 25% of 33 modules is 8.25: 7 cleared (odd), the logo 6 of them wide.
-    expect(cleared!.width).toBe(7);
-    expect(logo!.width).toBe(6);
-    for (let y = cleared!.y; y < cleared!.y + cleared!.height; y++)
-      for (let x = cleared!.x; x < cleared!.x + cleared!.width; x++)
-        expect(code.dark[y][x]).toBe(false);
+    const { logo, covered } = code;
+    expect(code.size).toBe(33);
+    // 20% of 33 modules: 6.6 wide, 3.3 high, in the middle.
+    expect(logo!.width).toBeCloseTo(6.6);
+    expect(logo!.height).toBeCloseTo(3.3);
+    expect(logo!.x * 2 + logo!.width).toBeCloseTo(33);
+    // With its margin, from 12.2 to 20.8 across, 13.85 to 20.15 down.
+    expect(covered).toEqual({ x: 12, y: 13, width: 9, height: 7 });
   });
 });
 

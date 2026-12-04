@@ -338,7 +338,9 @@
     width: 100%;
   }
 
+  /* Each on one line: a narrow panel puts them on rows of their own. */
   .actions button {
-    flex: 1;
+    flex: 1 0 auto;
+    white-space: nowrap;
   }
 </style>

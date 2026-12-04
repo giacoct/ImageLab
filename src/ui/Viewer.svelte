@@ -24,6 +24,7 @@
   import { drawBitmap, Previewer } from "../app/previewer";
   import { engine } from "../engine/client";
   import type { Region } from "../engine/pipeline";
+  import { PREVIEW_SIDE } from "../engine/protocol";
   import { session } from "../app/session.svelte";
   import { colorAt } from "../core/background";
   import { isLive, LiveAdjust, type LiveSettings } from "../engine/live";
@@ -293,6 +294,9 @@
     untrack(() => resetZoom());
   });
 
+  /** What the last preview was asked for, so the same one isn't rendered again. */
+  let requested = "";
+
   // Re-render when the tool, its settings, the images or the zoom change.
   // Zoomed in, the render is larger (up to the engine's preview size). A live
   // tool's settings are left to the GPU: the engine renders the plain image.
@@ -307,11 +311,24 @@
         : null;
     if (!present) {
       real = null;
+      requested = "";
       return;
     }
     const longest = Math.max(stageWidth, stageHeight, 320);
-    const maxSide = Math.round(longest * devicePixelRatio * zoom);
+    const maxSide = Math.min(
+      PREVIEW_SIDE,
+      Math.round(longest * devicePixelRatio * zoom),
+    );
     const images = shown.map(({ id, version }) => ({ key: id, version }));
+    // A new canvas (`live` changed) is blank: it's drawn on again.
+    const request = JSON.stringify([
+      shown.map(({ id }) => id),
+      action,
+      maxSide,
+      live,
+    ]);
+    if (request === requested) return;
+    requested = request;
     untrack(() => previewer.request({ images, action, maxSide }));
   });
 

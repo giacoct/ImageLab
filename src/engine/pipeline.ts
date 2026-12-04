@@ -38,6 +38,7 @@ import {
 import { colorSpaceOf } from "./color";
 import { decode } from "./decode";
 import { encodeImage, losslessPng, type Picture } from "./encode";
+import { PREVIEW_SIDE } from "./protocol";
 
 /** One image as a tool left it. */
 export interface Version {
@@ -325,7 +326,6 @@ interface Proxy {
  * largest size a preview shows; smaller previews are derived from it. The
  * most recently used copies are kept.
  */
-const PROXY_SIDE = 1600;
 const PROXY_CACHE = 12;
 const proxies = new Map<string, Promise<Proxy>>();
 
@@ -335,7 +335,7 @@ function proxyFor(key: string, pixels: Blob): Promise<Proxy> {
     proxies.delete(key); // re-inserted below: most recently used last
   } else {
     proxy = decode(pixels).then(({ image }) => {
-      const scale = downscaleFactor(image, PROXY_SIDE);
+      const scale = downscaleFactor(image, PREVIEW_SIDE);
       return {
         image:
           scale < 1
@@ -384,7 +384,7 @@ export async function renderPreview(
           // no larger than a copy (zoomed in, details are sharper).
           downscaleFactor(
             resultSize(op, request.images[i].version, request.action),
-            Math.min(request.maxSide, PROXY_SIDE),
+            Math.min(request.maxSide, PREVIEW_SIDE),
           ),
         ),
       ),

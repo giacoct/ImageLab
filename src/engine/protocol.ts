@@ -11,6 +11,12 @@ import type {
   Version,
 } from "./pipeline";
 
+/**
+ * The longest side a preview is rendered at: larger ones would cost more
+ * than they show. Zoomed in further, details take over (`renderDetail`).
+ */
+export const PREVIEW_SIDE = 1600;
+
 /** A rendered preview, and its size relative to the full-size result. */
 export interface PreviewImage {
   bitmap: ImageBitmap;

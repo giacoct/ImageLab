@@ -55,9 +55,10 @@ Edge, Safari); elsewhere they're worked on in sRGB.
 - **Remove background**: make a plain background transparent; its color is
   detected or picked on the image, and only the background around the
   subject goes.
-- **Add margin**: colored (pick the color on the image) or transparent, in
-  pixels or percent, the same on every side or each its own; drag the edges
-  of the preview, or type the sizes.
+- **Add or remove margin**: add a border, colored (pick the color on the
+  image) or transparent, or remove one by cropping the edges away; in pixels
+  or percent, the same on every side or each its own; drag the edges of the
+  preview, or type the sizes.
 - **Merge images**: combine all the images into one, stacked or side by side.
 - **Convert format**: JPEG, PNG, WebP or AVIF.
 - **Compress**: to a chosen quality, showing the file's size, or to fit a

@@ -61,7 +61,7 @@ export interface MapOp<S extends Schema = Schema> extends Base<S> {
   run(image: Img, values: Values<S>, context: RunContext): Img | Promise<Img>;
   /**
    * The size of what `run` makes from a full-size image of `size`, for a
-   * tool that can enlarge it (Scale, Add margin): its previews are rendered
+   * tool that can enlarge it (Scale, Add or remove margin): its previews are rendered
    * to fit the result, not the image it starts from.
    */
   size?(size: Size, values: Values<S>): Size;

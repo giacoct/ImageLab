@@ -236,6 +236,26 @@ describe("operations", () => {
     expect(pixel(sides, 1, 1)[3]).toBe(0);
   });
 
+  it("removes a margin: crops the edges away", async () => {
+    const cropped = await run("margin", twoTone(), { mode: "remove", size: 5 });
+    expect([cropped.width, cropped.height]).toEqual([30, 10]);
+    expect(pixel(cropped, 0, 0)).toEqual([255, 0, 0, 255]);
+    expect(pixel(cropped, 29, 9)).toEqual([0, 0, 255, 255]);
+    const left = await run("margin", twoTone(), {
+      mode: "remove",
+      same: false,
+      top: 0,
+      right: 0,
+      bottom: 0,
+      left: 20,
+    });
+    expect([left.width, left.height]).toEqual([20, 20]); // only the blue half
+    expect(pixel(left, 0, 0)).toEqual([0, 0, 255, 255]);
+    await expect(
+      run("margin", twoTone(), { mode: "remove", size: 10 }),
+    ).rejects.toThrow("larger than the image");
+  });
+
   it("refuses an image too large for the browser, instead of leaving it blank", async () => {
     // Past Chrome's limits: 16384² pixels, 65535 a side.
     expect(() => createCanvas(16385, 16384)).toThrow(

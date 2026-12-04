@@ -13,8 +13,8 @@
   or if the GPU drops it, the engine renders it like every other tool.
 
   While a color setting is being picked (`session.picking`), it shows the
-  image as it is, and a tap or click on it sets that color. For Add margin,
-  handles on the edges set the margins (`MarginHandles`).
+  image as it is, and a tap or click on it sets that color. For Add or remove
+  margin, handles on the edges set the margins (`MarginHandles`).
 -->
 <script lang="ts">
   import Minus from "@lucide/svelte/icons/minus";

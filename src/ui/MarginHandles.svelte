@@ -1,7 +1,8 @@
 <!--
-  Handles on the edges of the "Add margin" preview, laid over it by the
-  viewer: dragging one outward widens that side's margin (every side's, when
-  they're the same), in the tool's unit. The viewer holds the zoom and the
+  Handles on the edges of the "Add or remove margin" preview, laid over it
+  by the viewer: dragging one outward widens that side's margin (every
+  side's, when they're the same), in the tool's unit; when removing, dragging
+  it inward crops more. The viewer holds the zoom and the
   image still while one is dragged (`onhold`), so the edge follows the finger.
 -->
 <script module lang="ts">
@@ -28,6 +29,8 @@
   let drag: {
     side: Side;
     key: string;
+    /** -1 when removing: the margin grows inward. */
+    sign: number;
     x: number;
     y: number;
     start: number;
@@ -47,6 +50,7 @@
     drag = {
       side,
       key,
+      sign: params.mode === "remove" ? -1 : 1,
       x: event.clientX,
       y: event.clientY,
       start: Number(params[key]),
@@ -64,7 +68,7 @@
     const dx = event.clientX - drag.x;
     const dy = event.clientY - drag.y;
     const outward = { top: -dy, right: dx, bottom: dy, left: -dx }[drag.side];
-    const pixels = outward / drag.scale;
+    const pixels = (drag.sign * outward) / drag.scale;
     const value = Math.max(
       0,
       Math.min(

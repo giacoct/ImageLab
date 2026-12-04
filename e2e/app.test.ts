@@ -217,7 +217,7 @@ describe("ImageLab", () => {
 
     await page.getByRole("button", { name: "Use as input" }).click();
     await page.getByText("1 image ready").waitFor();
-    await openTool(page, "Add margin");
+    await openTool(page, "Add or remove margin");
     await page.getByRole("button", { name: "Apply to 1 image" }).click();
     await page.getByRole("heading", { name: "Result", exact: true }).waitFor();
     await page.context().close();
@@ -225,7 +225,7 @@ describe("ImageLab", () => {
 
   it("zoomed in, shows the part in view as sharp as the full-size result", async () => {
     const page = await openApp();
-    await openTool(page, "Add margin");
+    await openTool(page, "Add or remove margin");
     await load(page, [{ name: "wide.png", width: 3000, height: 2000 }]);
     const detail = page.locator("canvas.detail");
     const shown = async () =>

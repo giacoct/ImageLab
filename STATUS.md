@@ -18,9 +18,7 @@ _Last updated: 2026-12-04_
 
 ## Next steps
 
-1. Push when the user says so (14 commits ahead: `git push origin main`, then `gh run watch`).
-2. Maybe, if the user wants: a multi-step history (only the last tool left is kept), confirm/undo for Clear, keeping state across reloads.
-3. Optional: test the live site on a phone (Safari): Remove background, a very large Scale, OCR, the section animation. Waiting on the user.
+1. All done
 
 ## Open questions
 

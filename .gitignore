@@ -20,3 +20,4 @@ Thumbs.db
 # AI agents
 .agents/
 .claude/settings.local.json
+STATUS.md

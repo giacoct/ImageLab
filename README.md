@@ -57,7 +57,8 @@ Edge, Safari); elsewhere they're worked on in sRGB.
   detected or picked on the image, and only the background around the
   subject goes.
 - **Add or remove margin**: add a border, colored (pick the color on the
-  image) or transparent, or remove one by cropping the edges away; in pixels
+  image) or transparent, or remove one by cropping the edges away (the preview dims
+  what's cut); in pixels
   or percent, the same on every side or each its own; drag the edges of the
   preview, or type the sizes.
 - **Merge images**: combine all the images into one, stacked or side by side.

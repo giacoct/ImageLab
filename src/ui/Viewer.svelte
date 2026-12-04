@@ -27,6 +27,7 @@
   import { session } from "../app/session.svelte";
   import { colorAt } from "../core/background";
   import { isLive, LiveAdjust, type LiveSettings } from "../engine/live";
+  import { cutSides, TOO_MUCH } from "../ops/margin";
   import MarginHandles, { type Side } from "./MarginHandles.svelte";
 
   let canvas = $state<HTMLCanvasElement>();
@@ -132,15 +133,40 @@
   );
   /** Whether there's something to show. */
   const present = $derived(creates || shown.length > 0);
-  /** Scale (CSS px per image pixel) at which the image fits the stage; never enlarged. */
+  /**
+   * When removing a margin, what it cuts off each side, in image pixels: the
+   * preview shows the whole image, the cut parts dimmed, framed (fitted,
+   * panned, with its handles) like the result.
+   */
+  const cut = $derived(
+    op?.id === "margin" && real && session.tool
+      ? cutSides(session.tool.params, real)
+      : null,
+  );
+  /** The size of the result: what's shown, less what's cut. */
+  const frame = $derived(
+    real && cut
+      ? {
+          width: Math.max(1, real.width - cut.left - cut.right),
+          height: Math.max(1, real.height - cut.top - cut.bottom),
+        }
+      : real,
+  );
+  const tooMuch = $derived(
+    !!real &&
+      !!cut &&
+      (cut.left + cut.right >= real.width ||
+        cut.top + cut.bottom >= real.height),
+  );
+  /** Scale (CSS px per image pixel) at which the result fits the stage; never enlarged. */
   const fit = $derived(
     held
       ? held.fit
-      : real && stageWidth
+      : frame && stageWidth
         ? Math.min(
             1,
-            (stageWidth - PADDING * 2) / real.width,
-            (stageHeight - PADDING * 2) / real.height,
+            (stageWidth - PADDING * 2) / frame.width,
+            (stageHeight - PADDING * 2) / frame.height,
           )
         : 1,
   );
@@ -151,15 +177,30 @@
       ? { width: real.width * scale, height: real.height * scale }
       : { width: 0, height: 0 },
   );
+  /** The result's size on the screen, which handles and panning go by. */
+  const framed = $derived(
+    frame
+      ? { width: frame.width * scale, height: frame.height * scale }
+      : { width: 0, height: 0 },
+  );
+  /** How far the image's center is from the result's, when cut unevenly. */
+  const offset = $derived(
+    cut
+      ? {
+          x: ((cut.right - cut.left) / 2) * scale,
+          y: ((cut.bottom - cut.top) / 2) * scale,
+        }
+      : { x: 0, y: 0 },
+  );
   /**
    * While a margin handle is held, how far the image moves so that only the
    * dragged edge does: it would grow on both sides, being centered. (Not
    * when every side's margin is the same: they all move.)
    */
   const shift = $derived.by(() => {
-    if (!held || !real || session.tool?.params.same) return { x: 0, y: 0 };
-    const x = ((real.width - held.width) / 2) * scale;
-    const y = ((real.height - held.height) / 2) * scale;
+    if (!held || !frame || session.tool?.params.same) return { x: 0, y: 0 };
+    const x = ((frame.width - held.width) / 2) * scale;
+    const y = ((frame.height - held.height) / 2) * scale;
     return {
       top: { x: 0, y: -y },
       right: { x, y: 0 },
@@ -170,10 +211,17 @@
   const placement = $derived(
     `translate(calc(-50% + ${pan.x + shift.x}px), calc(-50% + ${pan.y + shift.y}px))`,
   );
+  const imagePlacement = $derived(
+    `translate(calc(-50% + ${pan.x + shift.x + offset.x}px), calc(-50% + ${pan.y + shift.y + offset.y}px))`,
+  );
+  /** The engine renders the whole image when a margin is removed: the cut is drawn over it. */
+  const removing = $derived(
+    op?.id === "margin" && session.tool?.params.mode === "remove",
+  );
 
   /** The tool as a detail renders it: live tools too (it's the engine that does). */
   const detailAction = $derived(
-    !session.picking && session.tool && op?.kind !== "final"
+    !session.picking && !removing && session.tool && op?.kind !== "final"
       ? session.tool
       : null,
   );
@@ -191,8 +239,8 @@
    */
   function inView(margin: number): Region | null {
     if (!real || !size.width || !size.height) return null;
-    const left = stageWidth / 2 + pan.x + shift.x - size.width / 2;
-    const top = stageHeight / 2 + pan.y + shift.y - size.height / 2;
+    const left = stageWidth / 2 + pan.x + shift.x + offset.x - size.width / 2;
+    const top = stageHeight / 2 + pan.y + shift.y + offset.y - size.height / 2;
     const x0 = Math.max(0, (-stageWidth * margin - left) / size.width);
     const y0 = Math.max(0, (-stageHeight * margin - top) / size.height);
     const x1 = Math.min(1, (stageWidth * (1 + margin) - left) / size.width);
@@ -235,7 +283,7 @@
   });
 
   function hold(side: Side | null): void {
-    held = side && real ? { side, fit, ...real } : null;
+    held = side && frame ? { side, fit, ...frame } : null;
   }
 
   // Back to fitting the image when another one is shown or the tool changes.
@@ -250,7 +298,11 @@
   // tool's settings are left to the GPU: the engine renders the plain image.
   $effect(() => {
     const action =
-      !live && !session.picking && session.tool && op?.kind !== "final"
+      !live &&
+      !session.picking &&
+      !removing &&
+      session.tool &&
+      op?.kind !== "final"
         ? $state.snapshot(session.tool)
         : null;
     if (!present) {
@@ -299,8 +351,8 @@
 
   /** Keep the image from being dragged out of view. */
   function clampPan(x: number, y: number): { x: number; y: number } {
-    const limitX = Math.max(0, (size.width - stageWidth) / 2 + PADDING);
-    const limitY = Math.max(0, (size.height - stageHeight) / 2 + PADDING);
+    const limitX = Math.max(0, (framed.width - stageWidth) / 2 + PADDING);
+    const limitY = Math.max(0, (framed.height - stageHeight) / 2 + PADDING);
     return {
       x: Math.max(-limitX, Math.min(limitX, x)),
       y: Math.max(-limitY, Math.min(limitY, y)),
@@ -399,8 +451,8 @@
     const key = session.picking;
     if (!key || !canvas || !size.width) return;
     // Where in the result, in fractions of its size.
-    let fx = (point.x - pan.x) / size.width + 0.5;
-    let fy = (point.y - pan.y) / size.height + 0.5;
+    let fx = (point.x - pan.x - offset.x) / size.width + 0.5;
+    let fy = (point.y - pan.y - offset.y) / size.height + 0.5;
     let from = canvas;
     if (sharp && detailCanvas) {
       const { region } = sharp;
@@ -465,10 +517,11 @@
 >
   <div
     class="picture checker"
+    class:cut
     class:hidden={!real || !present || (creates && error)}
     style:width="{size.width}px"
     style:height="{size.height}px"
-    style:transform={placement}
+    style:transform={imagePlacement}
   >
     <!-- A new canvas when that changes: one drawn by the GPU can't take 2D drawing. -->
     {#key live}
@@ -488,13 +541,23 @@
       style:width="{(sharp?.region.width ?? 0) * 100}%"
       style:height="{(sharp?.region.height ?? 0) * 100}%"
     ></canvas>
+    {#if cut && real && !tooMuch}
+      <!-- What's kept: everything around it is dimmed (its shadow). -->
+      <div
+        class="kept"
+        style:left="{(cut.left / real.width) * 100}%"
+        style:top="{(cut.top / real.height) * 100}%"
+        style:right="{(cut.right / real.width) * 100}%"
+        style:bottom="{(cut.bottom / real.height) * 100}%"
+      ></div>
+    {/if}
   </div>
 
   {#if op?.id === "margin" && real && present && !session.picking}
     <div
       class="overlay"
-      style:width="{size.width}px"
-      style:height="{size.height}px"
+      style:width="{framed.width}px"
+      style:height="{framed.height}px"
       style:transform={placement}
     >
       <MarginHandles {scale} onhold={hold} />
@@ -504,8 +567,8 @@
   {#if error && creates}
     <!-- What's missing or wrong in place of the image (e.g. no text yet). -->
     <p class="prompt">{error}</p>
-  {:else if error && present}
-    <p class="notice error message">{error}</p>
+  {:else if (error || tooMuch) && present}
+    <p class="notice error message">{error || TOO_MUCH}</p>
   {/if}
 
   {#if (busy || detailBusy) && real}<span class="busy hint">Updating…</span
@@ -587,6 +650,15 @@
 
   .picture {
     box-shadow: 0 1px 3px rgb(0 0 0 / 0.12);
+  }
+
+  .picture.cut {
+    overflow: hidden;
+  }
+
+  .kept {
+    box-shadow: 0 0 0 100vmax rgb(128 128 128 / 0.75);
+    position: absolute;
   }
 
   .picture canvas {

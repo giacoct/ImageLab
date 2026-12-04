@@ -70,6 +70,21 @@ function sidesOf(values: Values<typeof PARAMS>, size: Size): Sides {
   return marginPixels(sides, values.unit, size);
 }
 
+export const TOO_MUCH = "The margins to remove are larger than the image.";
+
+/**
+ * For the preview, which shows the whole image and dims what's cut: the
+ * pixels removing the margins cuts off each side of an image of `size`, or
+ * null when they're added.
+ */
+export function cutSides(
+  params: Record<string, unknown>,
+  size: Size,
+): Sides | null {
+  const values = params as Values<typeof PARAMS>;
+  return values.mode === "remove" ? sidesOf(values, size) : null;
+}
+
 /** The full-size result: the image with its margins added or removed. */
 function resultSize(values: Values<typeof PARAMS>, size: Size): Size {
   const { top, right, bottom, left } = sidesOf(values, size);
@@ -98,8 +113,7 @@ export const margin = mapOp({
       height: image.height / context.scale,
     };
     const result = resultSize(values, full);
-    if (result.width < 1 || result.height < 1)
-      throw new Error("The margins to remove are larger than the image.");
+    if (result.width < 1 || result.height < 1) throw new Error(TOO_MUCH);
     const px = sidesOf(values, full);
     const [top, right, bottom, left] = [
       px.top,

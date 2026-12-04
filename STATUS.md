@@ -12,12 +12,14 @@ _Last updated: 2026-12-04_
   - Design: 6 body shapes, 4 eye frames, 4 eye balls; alignment patterns drawn as small eyes. Error correction is automatic.
 - 2026-12-04: app-wide: settings sections (one open at a time, animated); after a complete run the results replace Apply until a setting changes (Apply stays after a cancel or failure).
 - 2026-12-04: Add margin became Add or remove margin (1ae15fd, a5e0fc4, **not pushed**): an Add/Remove switch with the same size settings; Remove crops, and its preview shows the whole image with the cut parts dimmed in gray, zoom and handles going by the cropped result. Checked in Chrome.
-- /code-review findings fixed (80efb1b). Tests: 169 unit/browser + e2e pass.
+- /code-review findings fixed (80efb1b).
+- 2026-12-04: "Back to ‹tool›" in the home page's ready bar (d69760d, **not pushed**): leaving a tool or using its results as input keeps it (images, settings, results); the button restores it without re-running, until the home images change. Checked in Chrome. Tests: 170 pass.
+- 2026-12-04: the user scanned styled QR codes with a real phone: OK.
 
 ## Next steps
 
-1. Push when the user says so (`git push origin main`, then `gh run watch`).
-2. User: scan a few styled codes with a real phone camera (dots + circle eyes + gradient, a gallery icon without circle, an uploaded logo). Waiting on the user.
+1. Push when the user says so (14 commits ahead: `git push origin main`, then `gh run watch`).
+2. Maybe, if the user wants: a multi-step history (only the last tool left is kept), confirm/undo for Clear, keeping state across reloads.
 3. Optional: test the live site on a phone (Safari): Remove background, a very large Scale, OCR, the section animation. Waiting on the user.
 
 ## Open questions
@@ -42,3 +44,4 @@ _Last updated: 2026-12-04_
 | 2026-12-04 | Margin: Remove hides the color settings; size field renamed "Each side"; file suffix stays `-margin`     | Claude                          |
 | 2026-12-04 | Margin: removing more than the image is an error, not a clamp to 1 px                                    | Claude                          |
 | 2026-12-04 | Margin remove preview: whole image, cut parts under a gray veil, fitted to the cropped result            | User                            |
+| 2026-12-04 | Back to tool: only the last tool kept; picking it from the list or Forward still opens it fresh          | User asked, Claude chose scope  |

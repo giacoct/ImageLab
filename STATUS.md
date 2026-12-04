@@ -11,7 +11,7 @@ _Last updated: 2026-12-04_
   - Logo: None / Upload / Gallery (9 Lucide icons, any color, circle or outline margin), drawn over the whole code with a 1-module margin; default and max size 25%.
   - Design: 6 body shapes, 4 eye frames, 4 eye balls; alignment patterns drawn as small eyes. Error correction is automatic.
 - 2026-12-04: app-wide: settings sections (one open at a time, animated); after a complete run the results replace Apply until a setting changes (Apply stays after a cancel or failure).
-- The user changed Add margin (remove margin by cropping, dimmed preview): 1ae15fd, a5e0fc4.
+- 2026-12-04: Add margin became Add or remove margin (1ae15fd, a5e0fc4, **not pushed**): an Add/Remove switch with the same size settings; Remove crops, and its preview shows the whole image with the cut parts dimmed in gray, zoom and handles going by the cropped result. Checked in Chrome.
 - /code-review findings fixed (80efb1b). Tests: 169 unit/browser + e2e pass.
 
 ## Next steps
@@ -39,3 +39,6 @@ _Last updated: 2026-12-04_
 | 2026-12-04 | Error correction automatic: M boosted, L for too-long texts, H with a logo                               | User asked, Claude chose levels |
 | 2026-12-04 | Location codes as Google Maps links (geo: doesn't open from every phone camera)                          | Claude                          |
 | 2026-12-04 | Results replace Apply only after a complete run; sections one open at a time                             | User                            |
+| 2026-12-04 | Margin: Remove hides the color settings; size field renamed "Each side"; file suffix stays `-margin`     | Claude                          |
+| 2026-12-04 | Margin: removing more than the image is an error, not a clamp to 1 px                                    | Claude                          |
+| 2026-12-04 | Margin remove preview: whole image, cut parts under a gray veil, fitted to the cropped result            | User                            |

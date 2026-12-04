@@ -6,7 +6,8 @@
  * There's no history: a tool turns the images into results, which can be
  * downloaded or used as the images for the next tool (a shortcut for
  * downloading and loading them again, without the loss of saving them in
- * between: see `Version`).
+ * between: see `Version`). Only the tool last left is kept, as it was, to
+ * go back to from the home page (`Visit`).
  */
 
 import { cleanFileName, isImageFile, stemOf, uniqueNames } from "../core/files";
@@ -28,6 +29,23 @@ export interface Item {
 export interface Failure {
   name: string;
   message: string;
+}
+
+/**
+ * A tool as it was left: its images, settings and results, kept to go back
+ * to while the home page's images are still the ones it left there.
+ */
+export interface Visit {
+  tool: Action;
+  items: Item[];
+  selectedIndex: number;
+  results: Item[];
+  outputs: { id: string; output: Output }[];
+  ranWith: string | null;
+  complete: boolean;
+  saved: Map<string, Saved>;
+  /** The images on the home page once it was left. */
+  home: Item[];
 }
 
 let nextId = 0;
@@ -65,6 +83,13 @@ class Session {
   reading = $state(0);
   /** Files that couldn't be opened, images a tool failed on. */
   failures = $state.raw<Failure[]>([]);
+
+  /** The tool last left, to go back to (see `Visit`). */
+  private left = $state.raw<Visit | null>(null);
+  /** The tool there is to go back to, if any: the home page's images haven't changed since. */
+  readonly returnable = $derived(
+    this.left && this.left.home === this.items ? this.left.tool : null,
+  );
 
   /** The tool that's open, with its settings. */
   tool = $state<Action | null>(null);
@@ -188,6 +213,7 @@ class Session {
     this.selectedIndex = 0;
     this.reading = 0;
     this.failures = [];
+    this.left = null;
     this.clearResults();
   }
 
@@ -275,9 +301,51 @@ class Session {
 
   closeTool(): void {
     this.cancel();
+    // Kept already when its results were used as input.
+    if (this.tool && this.left?.tool !== this.tool)
+      this.left = this.visit(this.items);
     this.tool = null;
     this.picking = null;
     this.clearResults();
+  }
+
+  /** The open tool as it is, leaving `home` as the images on the home page. */
+  private visit(home: Item[]): Visit | null {
+    if (!this.tool) return null;
+    return {
+      tool: this.tool,
+      items: this.items,
+      selectedIndex: this.selectedIndex,
+      results: this.results,
+      outputs: this.outputs,
+      ranWith: this.ranWith,
+      complete: this.complete,
+      saved: new Map(this.saved),
+      home,
+    };
+  }
+
+  /**
+   * Open the tool last left as it was, without running it again (the caller
+   * shows its page). Its id, or null when there's none to go back to.
+   */
+  resume(): string | null {
+    const visit = this.left;
+    if (!visit || !this.returnable) return null;
+    this.cancel();
+    this.left = null;
+    this.tool = visit.tool;
+    this.items = visit.items;
+    this.selectedIndex = visit.selectedIndex;
+    this.picking = null;
+    this.estimate = null;
+    this.results = visit.results;
+    this.outputs = visit.outputs;
+    this.ranWith = visit.ranWith;
+    this.complete = visit.complete;
+    this.saved = new Map(visit.saved);
+    this.sharing = "idle";
+    return visit.tool.op;
   }
 
   setParam(key: string, value: unknown): void {
@@ -431,9 +499,13 @@ class Session {
     );
   }
 
-  /** Make the results the images, for another tool (the caller goes back to the tools). */
+  /**
+   * Make the results the images, for another tool (the caller goes back to
+   * the tools). The tool is kept as it was, with its own images, to go back to.
+   */
   useResults(): void {
     if (this.results.length === 0 || this.running) return;
+    this.left = this.visit(this.results);
     this.items = this.results;
     this.selectedIndex = 0;
     this.clearResults();

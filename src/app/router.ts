@@ -4,6 +4,7 @@
  * plain links, so the browser's Back returns to the home page, and so does
  * "Tools": by going back when the tool was opened from home, or by
  * replacing the address when the page was opened on a tool directly.
+ * The tool last left can be gone back to as it was (`returnToTool`).
  */
 
 import { OPS } from "../ops";
@@ -57,4 +58,13 @@ export function goHome(): void {
     history.replaceState(null, "", location.pathname + location.search);
     sync();
   }
+}
+
+/** Back to the tool last left, as it was left: its page, from the home page. */
+export function returnToTool(): void {
+  const id = session.resume();
+  if (!id) return;
+  // The address follows: `sync` finds the tool already open.
+  backGoesHome = true;
+  location.hash = toolHref(id);
 }

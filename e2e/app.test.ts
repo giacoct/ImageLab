@@ -146,6 +146,37 @@ describe("ImageLab", () => {
     await page.context().close();
   });
 
+  it("goes back to the tool last left, as it was, without running it again", async () => {
+    const page = await openApp();
+    await openTool(page, "Scale");
+    await load(page, [{ name: "beach.png", width: 300, height: 200 }]);
+    await page.getByRole("button", { name: "Apply to 1 image" }).click();
+    const result = page.getByRole("heading", { name: "Result", exact: true });
+    await result.waitFor();
+
+    // Left for the tools: back to it, results and all.
+    await page.getByRole("button", { name: /Tools/ }).click();
+    await page.getByRole("button", { name: "Back to Scale" }).click();
+    await result.waitFor();
+    await page.getByText("150 × 100").waitFor();
+
+    // Its results used as input: back to it with its own image.
+    await page.getByRole("button", { name: "Use as input" }).click();
+    await page.getByText("1 image ready").waitFor();
+    await page.getByRole("button", { name: "Back to Scale" }).click();
+    await result.waitFor();
+    await page.getByRole("button", { name: "Show beach.png" }).waitFor();
+    await page.getByText("300 × 200").first().waitFor();
+
+    // The home page's images changed: nothing to go back to.
+    await page.getByRole("button", { name: /Tools/ }).click();
+    await page.getByRole("button", { name: "Clear" }).click();
+    await expect(
+      page.getByRole("button", { name: "Back to Scale" }).count(),
+    ).resolves.toBe(0);
+    await page.context().close();
+  });
+
   it("keeps dropped images for the tools, until they're removed", async () => {
     const page = await openApp();
     // Dropped on the home page, they wait above the tools.

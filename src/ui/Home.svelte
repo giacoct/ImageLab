@@ -2,17 +2,24 @@
   The home page: the tools, each a page of its own, where its images are
   loaded. Images already loaded (a tool's results used as input, photos
   shared to the app) wait in a bar above them for the next tool; dropping
-  or pasting images here adds to them.
+  or pasting images here adds to them. The tool last left can be gone back
+  to from there, as it was left, until those images change.
 -->
 <script lang="ts">
-  import { toolHref } from "../app/router";
+  import Undo2 from "@lucide/svelte/icons/undo-2";
+
+  import { returnToTool, toolHref } from "../app/router";
   import { session } from "../app/session.svelte";
-  import { OPS } from "../ops";
+  import { getOp, OPS } from "../ops";
   import BlobImage from "./BlobImage.svelte";
   import Failures from "./Failures.svelte";
   import { TOOL_LOOKS } from "./tools";
 
   const count = $derived(session.items.length);
+  /** The tool there is to go back to. */
+  const back = $derived(
+    session.returnable ? getOp(session.returnable.op) : null,
+  );
 
   /** A band of each tool's color, in the order they're listed. */
   const spectrum = `linear-gradient(90deg, ${OPS.map((op, i) => {
@@ -28,7 +35,7 @@
   </header>
 
   <main>
-    {#if count || session.reading}
+    {#if count || session.reading || back}
       <section class="ready" aria-label="Images ready">
         <ul class="thumbs">
           {#each session.items.slice(0, 4) as item (item.id)}
@@ -47,13 +54,26 @@
             <span class="hint">Reading {session.reading}…</span>
           {/if}
         </p>
-        <button
-          class="quiet clear"
-          type="button"
-          onclick={() => session.clear()}
-        >
-          Clear
-        </button>
+        {#if back}
+          <button
+            class="quiet back"
+            type="button"
+            title="Back to {back.title}, as you left it"
+            style:--tool={TOOL_LOOKS[back.id].color}
+            onclick={returnToTool}
+          >
+            <Undo2 size={16} /> Back to {back.title}
+          </button>
+        {/if}
+        {#if count}
+          <button
+            class="quiet clear"
+            type="button"
+            onclick={() => session.clear()}
+          >
+            Clear
+          </button>
+        {/if}
       </section>
     {/if}
     <Failures />
@@ -118,6 +138,7 @@
     background: var(--sheet);
     border-radius: calc(var(--radius) * 1.5);
     display: flex;
+    flex-wrap: wrap;
     gap: 0.75rem;
     padding: 0.6rem 0.75rem;
   }
@@ -151,7 +172,7 @@
 
   .ready p {
     display: flex;
-    flex: 1;
+    flex: 1 1 10rem;
     flex-wrap: wrap;
     gap: 0 0.5rem;
     min-width: 0;
@@ -164,6 +185,12 @@
   .clear {
     color: var(--muted);
     flex: none;
+  }
+
+  .back {
+    color: var(--tool);
+    flex: none;
+    font-weight: 550;
   }
 
   /*

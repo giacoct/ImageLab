@@ -14,16 +14,19 @@ export interface Decoded {
   image: Img;
   /** The sniffed media type (e.g. `image/heic`), not necessarily the declared one. */
   type: string;
-  bytes: Uint8Array;
 }
 
 /** The largest image the app accepts, in pixels (≈ a 100 MP photo). */
 const MAX_PIXELS = 100_000_000;
 
-/** Decode `blob`, whose `bytes` may be given when they were read already. */
+/**
+ * Decode `blob`, whose `bytes` may be given when they were read already.
+ * Otherwise only its first bytes are read, for its type: the whole file only
+ * for libheif, the browser reads it itself.
+ */
 export async function decode(blob: Blob, bytes?: Uint8Array): Promise<Decoded> {
-  bytes ??= new Uint8Array(await blob.arrayBuffer());
-  const type = sniffType(bytes, blob.type);
+  const head = bytes ?? new Uint8Array(await blob.slice(0, 16).arrayBuffer());
+  const type = sniffType(head, blob.type);
 
   let bitmap: ImageBitmap | null = null;
   try {
@@ -42,9 +45,10 @@ export async function decode(blob: Blob, bytes?: Uint8Array): Promise<Decoded> {
     const image = createCanvas(bitmap.width, bitmap.height);
     context2d(image).drawImage(bitmap, 0, 0);
     bitmap.close();
-    return { image, type, bytes };
+    return { image, type };
   }
-  return { image: await decodeHeic(bytes), type, bytes };
+  bytes ??= new Uint8Array(await blob.arrayBuffer());
+  return { image: await decodeHeic(bytes), type };
 }
 
 function checkSize(width: number, height: number): void {

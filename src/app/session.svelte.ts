@@ -301,9 +301,13 @@ class Session {
 
   closeTool(): void {
     this.cancel();
-    // Kept already when its results were used as input.
+    // Kept already when its results were used as input; not kept when it
+    // has no images to go back to (left before any were loaded or made).
     if (this.tool && this.left?.tool !== this.tool)
-      this.left = this.visit(this.items);
+      this.left =
+        this.items.length || this.results.length
+          ? this.visit(this.items)
+          : null;
     this.tool = null;
     this.picking = null;
     this.clearResults();

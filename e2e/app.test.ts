@@ -148,6 +148,14 @@ describe("ImageLab", () => {
 
   it("goes back to the tool last left, as it was, without running it again", async () => {
     const page = await openApp();
+    // Left with no images: nothing to go back to.
+    await openTool(page, "Scale");
+    await page.getByRole("button", { name: /Tools/ }).click();
+    await page.getByRole("heading", { name: "Pick a tool" }).waitFor();
+    await expect(
+      page.getByRole("button", { name: "Back to Scale" }).count(),
+    ).resolves.toBe(0);
+
     await openTool(page, "Scale");
     await load(page, [{ name: "beach.png", width: 300, height: 200 }]);
     await page.getByRole("button", { name: "Apply to 1 image" }).click();
